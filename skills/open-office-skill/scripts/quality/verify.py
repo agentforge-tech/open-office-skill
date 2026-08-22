@@ -12,10 +12,10 @@ from pathlib import Path
 _self_dir = str(Path(__file__).resolve().parent)
 sys.path = [p for p in sys.path if p not in ("", _self_dir)]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.render_cache import render_pdf_cached  # noqa: E402
 from common.runtime import RUNTIME_PYTHON, require_command  # noqa: F401,E402
 from pypdf import PdfReader  # noqa: E402
 
-# Local import from the same directory after sys.path normalization.
 import importlib.util
 
 
@@ -62,24 +62,39 @@ def _pdf_checks(pdf: Path, expect_text: str | None, no_blank: bool, min_chars: i
 
 
 def run_verify(source: Path, args) -> dict:
-    work = Path(tempfile.mkdtemp(prefix="office-verify-"))
+    persistent = bool(getattr(args, "artifacts_dir", None))
+    work = Path(args.artifacts_dir).resolve() if persistent else Path(tempfile.mkdtemp(prefix="office-verify-"))
+    work.mkdir(parents=True, exist_ok=True)
     try:
         pdf = _convert_to_pdf(source, work)
         pdf_result = _pdf_checks(pdf, args.expect_text, args.no_blank, args.min_chars)
+
+        pages_dir = work / "rendered"
+        render_cache = render_pdf_cached(pdf, pages_dir, args.dpi)
         render_mod = _load_module("oo_render_audit", Path(__file__).with_name("render_audit.py"))
-        render_result = render_mod.run_audit(str(pdf), args.max_bottom, args.max_right, args.min_top, args.min_left, args.tolerance, args.dpi, args.background)
+        # Audit the cached pages directly so verification never performs a second render.
+        render_result = render_mod.run_audit(str(pages_dir), args.max_bottom, args.max_right, args.min_top, args.min_left,
+                                             args.tolerance, args.dpi, args.background)
         structural = None
         if source.suffix.lower() == ".pptx":
             pptx_audit = _load_module("oo_pptx_audit", Path(__file__).resolve().parents[1] / "pptx" / "audit.py")
             structural = pptx_audit.audit_presentation(str(source), args.overlap_ratio, args.safe_margin_ratio)
         ok = pdf_result["ok"] and render_result["ok"] and (structural is None or structural["ok"])
-        return {"ok": ok, "input": str(source.resolve()), "pdf": pdf_result, "render": render_result, "structural": structural}
+        result = {
+            "ok": ok, "input": str(source.resolve()), "pdf": pdf_result, "render": render_result,
+            "render_cache": render_cache, "structural": structural,
+            "artifacts_dir": str(work) if persistent else None,
+        }
+        if persistent:
+            (work / "verify-result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        return result
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        if not persistent:
+            shutil.rmtree(work, ignore_errors=True)
 
 
 def main():
-    p = argparse.ArgumentParser(description="Generic delivery verification for DOCX/PPTX/PDF: convert, text checks, render-boundary audit and PPTX structural audit.")
+    p = argparse.ArgumentParser(description="Generic delivery verification for DOCX/PPTX/PDF: convert, text checks, cached render-boundary audit and PPTX structural audit.")
     p.add_argument("input")
     p.add_argument("--expect-text", default=None)
     p.add_argument("--no-blank", action="store_true")
@@ -93,6 +108,7 @@ def main():
     p.add_argument("--background", default="auto", help="render audit background: auto, white or #RRGGBB")
     p.add_argument("--overlap-ratio", type=float, default=.65)
     p.add_argument("--safe-margin-ratio", type=float, default=0.0)
+    p.add_argument("--artifacts-dir", default=None, help="persist converted PDF/rendered pages/result so repeated verification can reuse the render")
     args = p.parse_args()
     source = Path(args.input)
     result = run_verify(source, args)

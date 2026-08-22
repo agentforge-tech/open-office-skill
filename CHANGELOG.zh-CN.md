@@ -6,6 +6,43 @@
 
 [中文](CHANGELOG.zh-CN.md) | [English](CHANGELOG.md)
 
+## 0.1.6 - 2026-08-23
+
+### 新增
+
+- `docx/retype.py`：显式 selector 驱动的段落角色/Style/Outline 重映射，支持 `--dry-run`。
+- `docx/inspect.py --deep` 编号诊断：numId/lvl/abstract definition/format/levelText/continuity 与层级跳变信号。
+- `quality/compare_docs.py`：DOCX/PPTX/XLSX/PDF 内容保真比较。
+- `quality/layout_consistency.py`：DOCX 同 Style 格式漂移与 Heading keep-with-next 安全信号。
+- `common/render_cache.py`：PDF 按 source hash + DPI 的渲染缓存。
+- `common/cli.py`：新 Tool 的渐进式 JSON Envelope。
+- `test/test_v016.py`：0.1.6 新增/修改 Tool 的 7 项直接回归测试。
+- `docs/iterations/0.1.6/` 与 `docs/versions/0.1.6.md`。
+
+### 增强
+
+- `verify.py --artifacts-dir` 持久保存 PDF、渲染页和验证结果，重复验证可复用渲染。
+- `render_review.py` 复用已存在的 PDF 页面渲染。
+- `runtime_probe.py` 增加 LibreOffice/Pandoc/Poppler/qpdf/Tesseract capability/degraded 报告。
+- 文档修改 SOP 增加 Role Repair 与编辑前后内容保真验证。
+- Quality SOP 增加 compare / consistency / render reuse。
+
+### 设计取舍
+
+- `retype` 不做业务模板或整文重建器，默认保持文本内容。
+- `compare_docs` 主要服务 Edit/Convert；Transform 不机械要求文本完全一致。
+- CLI/JSON 只对新 Tool 先统一，稳定旧 Tool 不做一次性大迁移。
+- Runtime 只探查系统工具和降级能力，不承担 OS 包安装。
+- init ready cache 已存在且测试通过，本版本不重复实现快速路径。
+
+### 测试
+
+- 0.1.6 专项：7/7。
+- 历史回归累计：52 个自动化测试全部通过。
+- DOCX/PPTX/XLSX/PDF Smoke：`all_ok=true`。
+
+详细迭代：[`docs/iterations/0.1.6/0.1.6.md`](docs/iterations/0.1.6/0.1.6.md)。
+
 ## 0.1.5 - 2026-08-22
 
 ### 新增

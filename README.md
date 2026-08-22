@@ -1,11 +1,11 @@
 # open-office-skill
 
-> 面向 AI Agent / Sandbox 的开源 Office 精细操作 Skill。当前版本：**0.1.5**。
+> 面向 AI Agent / Sandbox 的开源 Office 精细操作 Skill。当前版本：**0.1.6**。
 
 [中文](README.md) | [English](README.en.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.1.5-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.1.6-blue.svg)](VERSION)
 [![Skill](https://img.shields.io/badge/Skill-open--office--skill-blue.svg)](skills/open-office-skill/)
 
 ## 一、项目背景
@@ -170,14 +170,14 @@ Execute → Validate → Fail? → Local Repair → Validate → Deliver
 
 | 能力域 | 当前主要能力 |
 |---|---|
-| DOCX | create / inspect / fine-grained edit / format / replace |
+| DOCX | create / deep inspect + numbering / role retype / fine-grained edit / format / replace |
 | XLSX | create / inspect / generic analyze / fine-grained edit / format |
 | PPTX | primitive create / inspect / fine-grained edit / format / structural audit |
 | PDF | create / inspect / merge / split / stamp |
 | 转换 | Pandoc / LibreOffice Headless / collision-safe output |
 | 渲染 | PDF → PNG / render boundary audit |
-| 质量 | check_pdf / render_audit / verify / render review / local repair SOP |
-| 环境 | offline-first init / runtime probe / smoke / ready cache |
+| 质量 | check_pdf / compare_docs / layout_consistency / render_audit / cached verify/render review / local repair SOP |
+| 环境 | offline-first init / runtime + system capability probe / smoke / ready cache |
 | 方法 | Task Model + U-I-C-P-E-V-D + 场景 SOP 路由 + Skill Feedback Meta SOP |
 
 详细能力见 [`references/capabilities.md`](references/capabilities.md)。
@@ -212,19 +212,20 @@ office-run scripts/pptx/audit.py output.pptx --safe-margin-ratio 0.02
 office-run scripts/quality/verify.py output.pptx --no-blank --max-bottom 0.96
 ```
 
-## 十一、0.1.5 核心升级
+## 十一、0.1.6 核心升级
 
-0.1.5 是一次**真实 DOCX 修复失败驱动的 Tool 可靠性版本**，仍坚持“精细原子能力 + 真实场景 SOP + 独立质量闭环”：
+0.1.6 聚焦**已有文档深度理解、结构角色修复与内容保真**，继续坚持“原子能力优先、Minimal Change、真实证据驱动”：
 
-- `docx/inspect.py --deep`：直接看到 Run 级字体/字号/颜色、分节、页眉页脚、表格 merge/grid/nesting，减少 Agent 手工解压 OOXML；
-- DOCX 原子操作增强：固定表格 grid 布局、CJK 字体映射、Section 方向/页边距、Header/Footer、实时 PAGE 字段、字符单位首行缩进；
-- `add_table` 先写数据再 merge，规避合并后 python-docx 索引折叠问题；
-- `check_pdf.py` 对 expected text 做空白归一化，并增加 `--bbox-margin` 可选文本边界断言；
-- 文档修改 SOP 增加“局部 Edit vs 系统性 Rebuild”判断，不把 Minimal Change 误解成“永远禁止重建”；
-- 明确 `format.py` 是全局归一化 Tool，不承担复杂结构修复；
-- 新增硬性工程门槛：**任何 Tool 修改都必须有针对性单元/回归测试实际通过。**
+- 新增 `docx/retype.py`：通过显式 selector 对段落角色/Style/Outline 进行重映射，支持 `--dry-run`，默认不改变文本，不提供固定业务模板；
+- `docx/inspect.py --deep` 增加编号诊断：`numId / lvl / abstractNum / format / levelText / continuity`，并识别可疑层级跳变；
+- 新增 `quality/compare_docs.py`：支持 DOCX/PPTX/XLSX/PDF 内容保真比较，用于 Edit/Convert 前后验证；Transform 场景不应机械要求文本完全一致；
+- 新增 `quality/layout_consistency.py`：检测同 Style 格式漂移和 Heading `keep-with-next` 安全信号；最终视觉结论仍以真实渲染为准；
+- `quality/verify.py` / `render_review.py` 增加渲染产物缓存与 `--artifacts-dir`，同一 PDF + DPI 可复用页面渲染；
+- `runtime_probe.py` 增加 LibreOffice/Pandoc/Poppler/qpdf/Tesseract 等系统能力探查，只报告降级，不越界承担 OS 安装；
+- 新 Tool 采用渐进式 JSON Envelope（`ok / tool / result / warnings`），不为“统一接口”一次性重写稳定旧 Tool；
+- 现有 ready cache 已由历史 init 单测验证，0.1.6 不重复实现新的 init 快速路径。
 
-这次没有新增固定“乱排版文档模板”，目录页码两轮回填也只作为观察型 SOP 流程保留。
+本版没有引入“内训师”或任何其他业务模板；业务案例只用于暴露通用工具缺口。
 
 ## 十二、当前核心设计思路与未来方向
 
@@ -250,15 +251,15 @@ open-office-skill/
 ├── README.en.md                    # English
 ├── CHANGELOG.md                    # English
 ├── CHANGELOG.zh-CN.md              # 中文
-├── VERSION                         # 0.1.5
+├── VERSION                         # 0.1.6
 ├── docs/
 │   ├── research/                   # 市场/方法研究，仅仓库级
 │   ├── design/
 │   ├── versions/
 │   └── iterations/
-│       └── 0.1.5/
+│       └── 0.1.6/
 │           ├── retrospective.md
-│           └── 0.1.5.md
+│           └── 0.1.6.md
 └── skills/open-office-skill/       # Agent 运行时 Skill，不含迭代记录
 ```
 

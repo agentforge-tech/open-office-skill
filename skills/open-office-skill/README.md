@@ -1,6 +1,6 @@
 # open-office-skill
 
-> Version: **0.1.5** · License: MIT
+> Version: **0.1.6** · License: MIT
 
 A fine-grained Office automation Skill for AI Agents and Sandbox environments.
 
@@ -59,7 +59,8 @@ See [`references/sop/README.md`](references/sop/README.md).
 
 ### DOCX
 - `scripts/docx/create.py`
-- `scripts/docx/inspect.py` — use `--deep` for run/section/header-footer/table-layout diagnosis
+- `scripts/docx/inspect.py` — use `--deep` for run/numbering/section/header-footer/table-layout diagnosis
+- `scripts/docx/retype.py` — paragraph role/style/outline remapping with explicit selectors and dry-run
 - `scripts/docx/edit.py` — includes fixed table grid layout, CJK font mapping, sections, header/footer and PAGE fields
 - `scripts/docx/format.py`
 - `scripts/docx/replace.py`
@@ -84,7 +85,9 @@ See [`references/sop/README.md`](references/sop/README.md).
 - `scripts/quality/check_pdf.py` — whitespace-normalized text checks + optional bbox margin assertions
 - `scripts/quality/render_review.py`
 - `scripts/quality/render_audit.py`
-- `scripts/quality/verify.py`
+- `scripts/quality/verify.py` — cached rendering; optional persistent `--artifacts-dir`
+- `scripts/quality/compare_docs.py` — content fidelity comparison across DOCX/PPTX/XLSX/PDF
+- `scripts/quality/layout_consistency.py` — same-style drift and heading safety signals
 
 ## Core scenario coverage
 
@@ -116,6 +119,6 @@ Python dependencies are installed offline-first from bundled wheels. `office-pyt
 
 Skill source is MIT. Bundled third-party wheels keep their upstream licenses; see `THIRD_PARTY_NOTICES.md`.
 
-## 0.1.5 focus
+## 0.1.6 focus
 
-0.1.5 is a real-failure-driven DOCX reliability release. It adds deep inspection before repair, reusable OOXML-safe DOCX primitives (table grid widths, CJK fonts, sections, headers/footers and live page fields), and stronger PDF assertions. It does not add a fixed document-repair template.
+0.1.6 strengthens existing-document intelligence: paragraph role retyping, numbering diagnostics, cross-format fidelity comparison, layout-consistency signals, reusable render artifacts, and runtime capability probing. It intentionally does not add business-specific document templates or duplicate the existing init ready-cache path.

@@ -1,13 +1,14 @@
 # 能力矩阵
 
-> 对应版本：`open-office-skill 0.1.4`
+> 对应版本：`open-office-skill 0.1.6`
 
 ## DOCX
 
 | 脚本 | 能力 |
 | --- | --- |
 | `create.py` | 从结构化 spec 创建文档 |
-| `inspect.py` | 段落、样式、表格结构检查 |
+| `inspect.py` | 段落、Run、编号 numId/lvl/连续性、Section/Header/Footer、表格 grid/merge/nesting 深度检查 |
+| `retype.py` | 段落角色/Style/Outline 显式重映射，支持 dry-run，默认保留文本 |
 | `edit.py` | 段落/Run/表格/页边距/图片等精细编辑 |
 | `format.py` | 全局版式规范化 |
 | `replace.py` | 文本替换 |
@@ -50,12 +51,15 @@ create / inspect / merge / split / stamp。
 - amd64 / arm64
 - PyPI fallback
 - `office-python` / `office-run`
-- runtime probe
+- runtime probe + system capability/degraded-mode probe
 - smoke test
 - ready cache
 - `check_pdf.py`：文本、页数、空白页等 PDF 断言
 - `render_audit.py`：真实渲染内容边界审计
-- `verify.py`：对现有 DOCX/PPTX/PDF 的通用交付验证；不负责内容生成
+- `verify.py`：对现有 DOCX/PPTX/PDF 的通用交付验证；支持持久 `--artifacts-dir` 与渲染复用，不负责内容生成
+- `compare_docs.py`：DOCX/PPTX/XLSX/PDF 内容保真比较，优先用于 Edit/Convert
+- `layout_consistency.py`：DOCX 同 Style 格式漂移与 Heading keep-with-next 安全信号
+- `render_review.py`：PDF 渲染结果按 source hash + DPI 复用
 - `common/layout.py`：启发式布局估算，最终以真实渲染为准
 
 ## Scenario SOPs
@@ -86,3 +90,15 @@ Skill 内 `references/sop/` 提供真实办公场景 SOP，固定工作阶段和
 - `docx/edit.py`：`set_table_layout`、`set_fonts`、`set_section`、`set_header_text`、`set_footer_text`、`add_page_field`、`first_line_chars`；`add_table` 支持先写数据再 merge，减少合并索引错误。
 - `check_pdf.py`：expected text 空白归一化，降低 Word PAGE 字段/CJK 提取产生空格导致的误报；`--bbox-margin` 可选检查文本边界。
 - `format.py` 明确只用于合理的全局归一化，不承担复杂结构修复。
+
+
+## 0.1.6 已有文档智能与保真
+
+- `docx/retype.py`：用显式 selector 修复段落角色/Style/Outline，支持 dry-run，不引入固定模板；
+- `docx/inspect.py --deep`：编号诊断加入 numId/lvl/abstractNum/format/levelText/continuity 与层级跳变信号；
+- `quality/compare_docs.py`：跨 DOCX/PPTX/XLSX/PDF 内容保真比较；
+- `quality/layout_consistency.py`：同 Style 格式漂移与 Heading 安全信号；
+- `quality/verify.py` / `render_review.py`：渲染产物缓存复用；
+- `runtime_probe.py`：系统工具 capability/degraded 报告；
+- 新 Tool 使用渐进式 JSON envelope；已有稳定 Tool 不为统一协议一次性重写；
+- init ready cache 已存在且继续由历史测试覆盖，本版不重复实现。

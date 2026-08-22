@@ -21,9 +21,9 @@
 
 1. **定义验收标准**：根据文件类型和用户要求确认必须检查的关键文本、页数/Sheet/幻灯片、公式、图片、表格和布局约束。
 2. **结构检查**：使用对应 `inspect.py`；PPTX 使用 `pptx/audit.py` 检查越界、重叠、安全边距和文本密度。
-3. **数据检查**：XLSX 复核关键公式、行列数量、主键/汇总值；DOCX/PPTX 核对关键数字与源数据一致性。
+3. **内容/数据保真检查**：Edit/Convert 场景需要保留内容时，可用 `quality/compare_docs.py` 比较 DOCX/PPTX/XLSX/PDF；XLSX 另复核关键公式、行列数量、主键/汇总值。Transform 不用机械文本相等作为成功标准。
 4. **机器断言**：PDF 使用 `check_pdf.py`；DOCX/PPTX/PDF 可用 `quality/verify.py` 串联转换与通用检查。
-5. **真实渲染审计**：使用 `render_audit.py` 检查渲染后的内容边界；布局敏感时渲染 PNG 做视觉复核。
+5. **一致性与真实渲染审计**：DOCX 可用 `layout_consistency.py` 检查同 Style 格式漂移与 Heading keep-with-next 安全信号；使用 `render_audit.py` 检查真实渲染内容边界。重复验证时用 `verify.py --artifacts-dir` / `render_review.py` 复用渲染结果。
 6. **定位问题对象**：把问题落到具体页/slide/sheet/shape/paragraph/table/cell，而不是笼统判断“文件不好看”。
 7. **局部返修**：优先通过 `edit.py` 或对应原子能力修复问题位置；不因为单点问题整份重建。
 8. **重新验证**：只要发生会影响布局、内容或公式的修改，就重新执行相应检查直到通过。

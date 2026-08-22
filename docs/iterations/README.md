@@ -54,3 +54,9 @@
 
 - `retrospective.md`: 真实“乱排版 DOCX 修复压力测试”的失败、临时补丁和沉淀建议原始记录。
 - `0.1.5.md`: 对复盘逐项采纳/质疑，并记录 DOCX deep inspect、原子能力、PDF Quality 修复和 Tool 测试门槛。
+
+
+## 0.1.6
+
+- `retrospective.md`: 8 条已有文档工具层候选的真实反馈与边界审查。
+- `0.1.6.md`: retype、编号诊断、内容保真、排版一致性、渲染复用与 Runtime capability 的采纳/质疑/实现/测试。

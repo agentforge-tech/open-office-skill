@@ -48,7 +48,68 @@ def _run_info(run, index):
     }
 
 
-def _paragraph_info(para, index, deep=False):
+def _numpr_values(ppr):
+    if ppr is None:
+        return None
+    numpr = ppr.find(qn("w:numPr"))
+    if numpr is None:
+        return None
+    num_id_node = numpr.find(qn("w:numId"))
+    ilvl_node = numpr.find(qn("w:ilvl"))
+    if num_id_node is None or num_id_node.get(qn("w:val")) is None:
+        return None
+    return {
+        "num_id": int(num_id_node.get(qn("w:val"))),
+        "level": int(ilvl_node.get(qn("w:val"))) if ilvl_node is not None and ilvl_node.get(qn("w:val")) is not None else 0,
+    }
+
+
+def _numbering_definitions(doc):
+    try:
+        root = doc.part.numbering_part.element
+    except Exception:
+        return {}, {}
+    nums = {}
+    for num in root.findall(qn("w:num")):
+        raw = num.get(qn("w:numId"))
+        abs_node = num.find(qn("w:abstractNumId"))
+        if raw is None or abs_node is None or abs_node.get(qn("w:val")) is None:
+            continue
+        nums[int(raw)] = int(abs_node.get(qn("w:val")))
+    abstracts = {}
+    for abstract in root.findall(qn("w:abstractNum")):
+        raw = abstract.get(qn("w:abstractNumId"))
+        if raw is None:
+            continue
+        levels = {}
+        for lvl in abstract.findall(qn("w:lvl")):
+            ilvl = int(lvl.get(qn("w:ilvl")) or 0)
+            start = lvl.find(qn("w:start")); fmt = lvl.find(qn("w:numFmt")); text = lvl.find(qn("w:lvlText"))
+            levels[ilvl] = {
+                "start": int(start.get(qn("w:val"))) if start is not None and start.get(qn("w:val")) else None,
+                "format": fmt.get(qn("w:val")) if fmt is not None else None,
+                "level_text": text.get(qn("w:val")) if text is not None else None,
+            }
+        abstracts[int(raw)] = levels
+    return nums, abstracts
+
+
+def _paragraph_numbering(para, nums, abstracts):
+    direct = _numpr_values(para._p.pPr)
+    source = "paragraph"
+    value = direct
+    if value is None and para.style is not None:
+        value = _numpr_values(para.style._element.pPr)
+        source = "style"
+    if value is None:
+        return None
+    num_id, level = value["num_id"], value["level"]
+    abstract_id = nums.get(num_id)
+    level_def = abstracts.get(abstract_id, {}).get(level, {}) if abstract_id is not None else {}
+    return {**value, "source": source, "abstract_num_id": abstract_id, **level_def}
+
+
+def _paragraph_info(para, index, deep=False, numbering=None):
     pf = para.paragraph_format
     info = {"index": index, "style": para.style.name if para.style else None, "text": para.text}
     if deep:
@@ -60,6 +121,7 @@ def _paragraph_info(para, index, deep=False):
             "spacing_pt": {"before": _pt(pf.space_before), "after": _pt(pf.space_after)},
             "line_spacing": pf.line_spacing,
             "runs": [_run_info(r, ri) for ri, r in enumerate(para.runs)],
+            "numbering": numbering,
         })
         signatures = {(r["font"], tuple(sorted(r["fonts"].items())), r["size_pt"], r["bold"], r["italic"], r["color"]) for r in info["runs"] if r["text"]}
         warnings = []
@@ -72,6 +134,41 @@ def _paragraph_info(para, index, deep=False):
         if warnings:
             info["warnings"] = warnings
     return info
+
+
+def _apply_numbering_continuity(paragraphs):
+    previous = None
+    runs = []
+    current = None
+    for info in paragraphs:
+        n = info.get("numbering")
+        if not n:
+            if current is not None:
+                current["end_paragraph"] = current.get("end_paragraph", current["start_paragraph"])
+                runs.append(current); current = None
+            previous = None
+            continue
+        warnings = info.setdefault("warnings", [])
+        if previous is None:
+            n["continuity"] = "new_sequence"
+        elif n["num_id"] != previous["num_id"]:
+            n["continuity"] = "num_id_changed"
+        elif n["level"] == previous["level"]:
+            n["continuity"] = "continues"
+        else:
+            n["continuity"] = "level_changed"
+            if n["level"] > previous["level"] + 1:
+                warnings.append("numbering_level_jump")
+        if current is None or current["num_id"] != n["num_id"]:
+            if current is not None:
+                runs.append(current)
+            current = {"num_id": n["num_id"], "start_paragraph": info["index"], "end_paragraph": info["index"], "paragraphs": 1}
+        else:
+            current["end_paragraph"] = info["index"]; current["paragraphs"] += 1
+        previous = n
+    if current is not None:
+        runs.append(current)
+    return runs
 
 
 def _cell_merge_info(cell):
@@ -130,16 +227,21 @@ def _section_info(section, index):
 
 def inspect_docx(path: str, deep: bool = False, include_empty: bool = False) -> dict:
     doc = Document(path)
+    nums, abstracts = _numbering_definitions(doc) if deep else ({}, {})
     paragraphs = []
     for i, para in enumerate(doc.paragraphs):
         if include_empty or para.text.strip() or (deep and para.runs):
-            paragraphs.append(_paragraph_info(para, i, deep))
+            paragraphs.append(_paragraph_info(para, i, deep, _paragraph_numbering(para, nums, abstracts) if deep else None))
     result = {"paragraphs": paragraphs, "tables": [_table_info(t, ti, deep) for ti, t in enumerate(doc.tables)], "sections": len(doc.sections)}
     if deep:
+        numbering_runs = _apply_numbering_continuity(paragraphs)
         result["section_detail"] = [_section_info(s, i) for i, s in enumerate(doc.sections)]
         result["summary"] = {
             "paragraphs_total": len(doc.paragraphs),
             "mixed_run_paragraphs": [p["index"] for p in paragraphs if "mixed_run_formatting" in p.get("warnings", [])],
+            "numbered_paragraphs": [p["index"] for p in paragraphs if p.get("numbering")],
+            "numbering_level_jumps": [p["index"] for p in paragraphs if "numbering_level_jump" in p.get("warnings", [])],
+            "numbering_runs": numbering_runs,
             "tables_total": len(doc.tables),
             "sections_total": len(doc.sections),
         }
@@ -147,9 +249,9 @@ def inspect_docx(path: str, deep: bool = False, include_empty: bool = False) -> 
 
 
 def main():
-    p = argparse.ArgumentParser(description="Inspect DOCX structure; --deep exposes run formatting, sections, headers/footers and table merge/layout details.")
+    p = argparse.ArgumentParser(description="Inspect DOCX structure; --deep exposes run formatting, numbering, sections, headers/footers and table merge/layout details.")
     p.add_argument("input")
-    p.add_argument("--deep", action="store_true", help="include run-level formatting, section/header/footer, merge/grid and anomaly signals")
+    p.add_argument("--deep", action="store_true", help="include run-level formatting, numbering diagnostics, section/header/footer, merge/grid and anomaly signals")
     p.add_argument("--include-empty", action="store_true")
     a = p.parse_args()
     print(json.dumps(inspect_docx(a.input, a.deep, a.include_empty), ensure_ascii=False, indent=2))

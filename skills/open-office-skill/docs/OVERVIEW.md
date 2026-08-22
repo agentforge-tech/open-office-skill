@@ -1,4 +1,4 @@
-# open-office-skill 0.1.4 Overview
+# open-office-skill 0.1.6 Overview
 
 ## Positioning
 
@@ -49,7 +49,7 @@ inspect existing asset
 
 ## Version
 
-Current version: `0.1.4`.
+Current version: `0.1.6`.
 
 ## 0.1.2 additions
 
@@ -67,3 +67,17 @@ Current version: `0.1.4`.
 ## 0.1.4 methodology
 
 0.1.4 keeps every 0.1.3 engine capability and stabilizes the decision layer around six composable Task Models, the U-I-C-P-E-V-D execution protocol, Read Before Write, Minimal Change, Evidence First, Transform ≠ Convert, four-dimensional validation, and cross-file shared facts.
+
+
+## 0.1.5 reliability
+
+0.1.5 deepened DOCX inspection and OOXML-safe editing primitives.
+
+## 0.1.6 existing-document intelligence
+
+- paragraph role retyping with dry-run;
+- numbering diagnostics in deep DOCX inspection;
+- content fidelity comparison across DOCX/PPTX/XLSX/PDF;
+- DOCX layout consistency signals;
+- reusable PDF render cache in verification/review;
+- system capability/degradation reporting.

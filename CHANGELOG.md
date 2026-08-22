@@ -6,6 +6,42 @@ All notable changes to `open-office-skill` are recorded here.
 
 From `0.1.2`, detailed iteration evidence and engineering decisions are stored under `docs/iterations/<version>/`. Iteration records are repository-level artifacts and are never stored inside `skills/`.
 
+## 0.1.6 - 2026-08-23
+
+### Added
+
+- `docx/retype.py` for explicit paragraph role/style/outline remapping with dry-run.
+- Deep DOCX numbering diagnostics (`numId`, level, abstract numbering metadata and continuity signals).
+- `quality/compare_docs.py` for DOCX/PPTX/XLSX/PDF content-fidelity comparison.
+- `quality/layout_consistency.py` for same-style drift and heading keep-with-next safety signals.
+- PDF render cache keyed by source hash + DPI.
+- Forward-compatible JSON envelope helpers for new tools.
+- `test/test_v016.py` with direct tests for every new/changed 0.1.6 tool.
+- Repository-only 0.1.6 retrospective, iteration record and version summary.
+
+### Changed
+
+- `verify.py --artifacts-dir` persists reusable validation artifacts.
+- `render_review.py` reuses existing PDF renders.
+- `runtime_probe.py` reports system-tool capabilities and degraded modes.
+- Document-repair and quality SOPs now include role repair, fidelity comparison, consistency audit and render reuse.
+
+### Design decisions
+
+- Retype remains a precise role-repair tool, not a business template or document-regeneration engine.
+- Strict fidelity comparison is aimed at Edit/Convert, not Transform.
+- JSON/CLI normalization is gradual; stable legacy tools are not rewritten only for consistency.
+- Runtime probing reports missing OS tools but does not install or manage system packages.
+- Existing init ready-cache behavior is retained and regression-tested rather than reimplemented.
+
+### Validation
+
+- 0.1.6 targeted tests: 7/7.
+- Total automated regression suite: 52 passing tests.
+- Four-format Smoke: `all_ok=true`.
+
+See [`docs/iterations/0.1.6/0.1.6.md`](docs/iterations/0.1.6/0.1.6.md).
+
 ## 0.1.5 - 2026-08-22
 
 ### Added

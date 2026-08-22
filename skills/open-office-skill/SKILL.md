@@ -95,7 +95,7 @@ office-run <skill根目录>/scripts/common/smoke.py
 
 The initializer is offline-first and multi-architecture aware. It writes launchers to `$HOME/.local/bin` and a runtime report under `~/.sandbox-agent/reports/open-office-skill/`.
 
-Use runtime discovery instead of hardcoding paths:
+Use runtime discovery instead of hardcoding paths. The probe also reports system-tool capabilities/degraded modes; it does not install OS packages:
 
 ```bash
 office-run <skill根目录>/scripts/common/runtime_probe.py
@@ -132,18 +132,23 @@ Inspect first. If the document genuinely lacks a coherent style, use `format.py`
 ### DOCX
 
 - Create: `scripts/docx/create.py`
-- Inspect: `scripts/docx/inspect.py` (`--deep` for Run formatting, section/header/footer, table merge/grid/nesting and anomaly signals)
+- Inspect: `scripts/docx/inspect.py` (`--deep` for Run formatting, numbering diagnostics, section/header/footer, table merge/grid/nesting and anomaly signals)
+- Role remapping: `scripts/docx/retype.py` (explicit selector-based paragraph Style/outline remapping with `--dry-run`)
 - **Fine-grained edit: `scripts/docx/edit.py`**
 - Global formatting: `scripts/docx/format.py`
 - Text replacement: `scripts/docx/replace.py`
 
 `docx/edit.py` supports paragraph insertion/deletion/text, paragraph formatting, Run typography/CJK fonts, table cell edits/rows/merges/fixed grid layout, section orientation/margins, header/footer text, live PAGE fields, first-line character indentation, pictures, headings, and page breaks.
 
+Use `docx/retype.py` when the content is correct but paragraph roles/styles are structurally wrong. Prefer `--dry-run` first. Retyping is a role repair tool, not a document template or a reason to rewrite text.
+
 For a layout-sensitive or intentionally messy DOCX, start with:
 
 ```bash
 office-run scripts/docx/inspect.py input.docx --deep
 ```
+
+Deep inspection also exposes numbering `numId / level / abstract definition / continuity` signals so list hierarchy can be diagnosed before editing.
 
 Choose **local edit** when defects are isolated. Rebuild only when structural pollution is systemic (for example mixed Run pollution + broken merged/nested tables + conflicting sections + inconsistent headers/footers together). Minimal Change means avoiding unnecessary change, not forbidding a justified rebuild.
 
@@ -221,9 +226,31 @@ PDF is fixed-layout. For complex reflow, reconstruct in a structured source form
 - LibreOffice conversion: `scripts/convert/office_convert.py` — collision-safe by default (`--on-conflict suffix-source`)
 - PDF page rendering: `scripts/convert/render_pdf.py`
 - Render boundary audit: `scripts/quality/render_audit.py`
-- Generic delivery verification: `scripts/quality/verify.py`
+- Render review/cache: `scripts/quality/render_review.py`
+- Content fidelity comparison: `scripts/quality/compare_docs.py`
+- DOCX layout consistency audit: `scripts/quality/layout_consistency.py`
+- Generic delivery verification: `scripts/quality/verify.py` (`--artifacts-dir` persists converted/rendered artifacts for reuse)
 
 Use Pandoc for text-centric semantic conversion and LibreOffice for fidelity-oriented Office conversion.
+
+For Edit/Convert fidelity, compare source and result when content should be preserved:
+
+```bash
+office-run scripts/quality/compare_docs.py before.docx after.docx
+```
+
+Do **not** use strict text equality as a Transform success criterion: Transform intentionally reorganizes expression.
+
+For repeated verification/review, persist and reuse rendered artifacts:
+
+```bash
+office-run scripts/quality/verify.py output.docx --artifacts-dir .office-verify/output --no-blank
+office-run scripts/quality/render_review.py .office-verify/output/output.pdf .office-verify/output/rendered --json
+```
+
+## Tool output compatibility
+
+New tools should return the forward-compatible JSON envelope `ok / tool / result / warnings`. Stable legacy tools are not rewritten solely for interface uniformity; migrate them when real changes touch them.
 
 ## Scenario SOP routing
 

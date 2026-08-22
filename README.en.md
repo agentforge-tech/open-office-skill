@@ -1,11 +1,11 @@
 # open-office-skill
 
-> Open-source fine-grained Office Skill for AI Agents and Sandbox environments. Current version: **0.1.5**.
+> Open-source fine-grained Office Skill for AI Agents and Sandbox environments. Current version: **0.1.6**.
 
 [中文](README.md) | [English](README.en.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.1.5-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.1.6-blue.svg)](VERSION)
 [![Skill](https://img.shields.io/badge/Skill-open--office--skill-blue.svg)](skills/open-office-skill/)
 
 ## Background
@@ -119,14 +119,14 @@ Execute → Validate → Fail? → Local Repair → Validate → Deliver
 
 | Domain | Current capabilities |
 |---|---|
-| DOCX | create / inspect / fine-grained edit / format / replace |
+| DOCX | create / deep inspect + numbering / role retype / fine-grained edit / format / replace |
 | XLSX | create / inspect / generic analyze / fine-grained edit / format |
 | PPTX | primitive create / inspect / fine-grained edit / format / structural audit |
 | PDF | create / inspect / merge / split / stamp |
 | Conversion | Pandoc / LibreOffice Headless / collision-safe output |
 | Rendering | PDF → PNG / render boundary audit |
-| Quality | check_pdf / render_audit / verify / render review / local repair SOP |
-| Runtime | offline-first init / runtime probe / smoke / ready cache |
+| Quality | check_pdf / compare_docs / layout_consistency / render_audit / cached verify/render review / local repair SOP |
+| Runtime | offline-first init / runtime + system capability probe / smoke / ready cache |
 | Method | Task Models + U-I-C-P-E-V-D + scenario SOP routing + human-triggered feedback |
 
 See [`references/capabilities.md`](references/capabilities.md) for details.
@@ -140,19 +140,19 @@ export PATH="$HOME/.local/bin:$PATH"
 office-run scripts/common/smoke.py
 ```
 
-## What changed in 0.1.5
+## What changed in 0.1.6
 
-0.1.5 is a real-failure-driven DOCX reliability release:
+0.1.6 strengthens **existing-document intelligence, role repair and fidelity validation** without adding business templates:
 
-- `docx/inspect.py --deep` exposes Run formatting, sections, headers/footers, table merge/grid/nesting and anomaly signals.
-- DOCX atomic operations now cover fixed table grid layout, ascii/hAnsi/eastAsia font mapping, section orientation/margins, header/footer text, live PAGE fields and character-unit first-line indentation.
-- `add_table` writes data before merge operations to avoid merged-cell index collapse.
-- `check_pdf.py` uses whitespace-normalized expected-text matching and adds optional `--bbox-margin` text-boundary assertions.
-- The document-repair SOP now distinguishes precise local Edit from justified systemic Rebuild.
-- `format.py` is explicitly documented as a global normalization tool, not a complex repair engine.
-- Any changed Tool must have targeted unit/regression tests and actually pass before release.
+- `docx/retype.py` remaps paragraph roles/styles/outlines through explicit selectors and supports dry-run; text is preserved by default.
+- `docx/inspect.py --deep` now diagnoses numbering (`numId`, level, abstract numbering metadata and continuity signals).
+- `quality/compare_docs.py` compares content fidelity across DOCX/PPTX/XLSX/PDF for Edit/Convert validation.
+- `quality/layout_consistency.py` detects same-style formatting drift and heading keep-with-next safety signals.
+- `verify.py` and `render_review.py` reuse cached PDF renders; `verify --artifacts-dir` persists reusable validation artifacts.
+- `runtime_probe.py` reports system-tool capabilities and graceful degradation without trying to manage OS packages.
+- New tools use a forward-compatible JSON envelope while stable legacy tools migrate only when touched by real work.
+- Existing ready-cache behavior remains unchanged and is validated by the init regression suite.
 
-No fixed “messy document repair template” was added; TOC page-number backfill remains an observation-only SOP pattern until repeated cases justify a dedicated capability.
 ## Current design and future direction
 
 Current design:

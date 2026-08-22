@@ -12,13 +12,13 @@
 
 ## 步骤
 
-1. **Inspect**：先运行普通检查；对乱排版、多分节、复杂表格或页眉页脚问题使用 `docx/inspect.py --deep`，读取 Run 级格式、分节方向/页边距、页眉页脚、表格 grid/merge/nesting 与异常信号。
+1. **Inspect**：先运行普通检查；对乱排版、多分节、复杂表格、编号或页眉页脚问题使用 `docx/inspect.py --deep`，读取 Run 级格式、编号 numId/lvl/连续性、分节方向/页边距、页眉页脚、表格 grid/merge/nesting 与异常信号。
 2. **明确修改目标和保护区**：识别必须保留的原文、品牌样式、编号、表格、引用与页眉页脚，禁止无理由全局重排。
 3. **选择局部编辑或重建**：单点问题优先 `docx/edit.py` / `replace.py`；若同时存在大范围 Run 级污染、合并/嵌套表格布局失控、多分节方向冲突和页眉页脚不一致，允许重建结构。重建仍必须保留全部语义与用户要求保留的资产。
-4. **使用通用原子能力修复结构**：表格列宽用 `set_table_layout` 同步 `tblGrid/tblW/tcW`；中文字体统一设置 ascii/hAnsi/eastAsia；新分节显式设置 orientation；页眉页脚与 PAGE 字段使用原子操作，避免重复手写 OOXML。
+4. **使用通用原子能力修复结构**：内容正确但段落角色/Style/Outline 错误时，先用 `docx/retype.py --dry-run` 预览角色重映射，再应用确认的规则；表格列宽用 `set_table_layout` 同步 `tblGrid/tblW/tcW`；中文字体统一设置 ascii/hAnsi/eastAsia；新分节显式设置 orientation；页眉页脚与 PAGE 字段使用原子操作，避免重复手写 OOXML。
 5. **按需调整结构**：只有当前内容组织无法满足目标时才移动/新增段落、分页或章节，不为套模板重写全文。
 6. **精细版式修正**：调整字体、字号、间距、对齐、页边距、图片和表格可读性；全局 `format.py` 仅用于确实缺乏统一样式的文档。
-7. **结构复核**：重新 inspect，确认标题层级、段落顺序、表格行列、关键文本和数字。
+7. **结构与保真复核**：重新 inspect，确认标题/编号层级、段落顺序和表格结构；当任务要求保留原文内容时使用 `quality/compare_docs.py` 对比编辑前后内容保真。
 8. **质量与局部返修**：组合 `office-quality-and-local-repair.md` 检查分页、孤行、表格跨页、图片变形和文字截断；只修改问题对象。
 
 ## 重建决策边界
