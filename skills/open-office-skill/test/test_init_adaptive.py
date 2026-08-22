@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-SKILL = Path("/home/sandbox/.sandbox-agent/skills/open-office-skill")
+SKILL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL / "auto"))
 # 主实现位于 auto/init.py（自适应版）；init_adaptive.py 为兼容薄封装
 import init as ia

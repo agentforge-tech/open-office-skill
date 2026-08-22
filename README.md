@@ -1,262 +1,218 @@
 # open-office-skill
 
-> 面向 AI Agent / Sandbox 的开源 Office 文档处理 Skill 仓库。当前核心 Skill 版本：**2.1.0**。
+> 面向 AI Agent / Sandbox 的开源 Office 精细操作 Skill。当前版本：**0.1.1**。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.1.1-blue.svg)](VERSION)
 [![Skill](https://img.shields.io/badge/Skill-open--office--skill-blue.svg)](skills/open-office-skill/)
 
-## 项目简介
+## 一、项目背景
 
-`open-office-skill` 用于将 Office 文档处理能力以 **Agent Skill** 的形式标准化、独立分发和持续维护。当前仓库内置一个同名核心 Skill：`skills/open-office-skill/`，支持 DOCX、PPTX、XLSX、PDF 的创建、检查、编辑/格式化、转换、渲染与质量验证。
+随着 AI Agent、Coding Agent 与企业级 Sandbox 场景逐步落地，Agent 已经不再只处理纯文本，而需要像真实办公人员一样完成 Word、Excel、PowerPoint、PDF 的读取、创建、修改、排版、转换与交付验收。
 
-项目关注的不是单个 Python 文档库，而是 Agent 真正进入工作场景时的一整条链路：
+传统做法往往有两个极端：
+
+- 只有“生成一个文档”的粗粒度脚本，无法对现有文件做局部精细修改；
+- 把办公场景固化成固定模板或固定 workflow，虽然快，但一旦数据、受众和交付要求变化就失去灵活性。
+
+`open-office-skill` 的目标不是做一个 Office 模板生成器，而是为 Agent 提供：
+
+> **精细 Office 原子操作能力 + 真实办公场景 SOP + 可验证的质量闭环。**
+
+Agent 应该能够先理解用户目标和现有文件，再根据 SOP 选择最合适的操作，像人一样逐步完成任务，而不是把所有输入强行套入某个固定模板。
+
+## 二、项目介绍
+
+`open-office-skill` 是一个采用 MIT License 的开源 Agent Skill，覆盖 DOCX、PPTX、XLSX、PDF 和跨格式转换。项目强调三层能力：
 
 ```text
-获取 Skill
-   ↓
-初始化运行时
-   ↓
-一键确认环境可用
-   ↓
-创建 / 编辑 / 检查 Office 文件
-   ↓
-转换 / 渲染
-   ↓
-机器质量断言 + 视觉复核
-   ↓
-交付文件
+open-office-skill
+│
+├── Atomic Capabilities
+│   ├── DOCX 精细编辑
+│   ├── XLSX 精细编辑
+│   ├── PPTX 精细编辑
+│   └── PDF / 转换原子工具
+│
+├── Quality & Inspection
+│   ├── inspect
+│   ├── audit
+│   ├── check_pdf
+│   └── render review
+│
+└── Scenario SOPs
+    ├── Excel 分析 → 报告
+    ├── Excel 清洗与报表整理
+    ├── Word 审阅与润色
+    ├── PPT 重构与美化
+    └── Office 转换与交付
 ```
 
-2.1.0 在既有 Office 能力不变的前提下，重点降低 Agent 上手成本：新增 `office-python` / `office-run` 启动器、runtime 动态探查、一键四格式冒烟验证、PDF 自动质量断言，以及 ready 缓存加速重复初始化。
+SOP 固定的是“**观察 → 判断 → 操作 → 验证**”的真实工作步骤，不固定业务指标、章节数、配色、图表或模板。
 
-## 核心能力
+## 0.1.1 核心升级
 
-| 能力域 | 主要能力 | 典型用途 |
+### 1. 新增精细可组合编辑能力
+
+| 格式 | 精细编辑入口 | 典型能力 |
 | --- | --- | --- |
-| DOCX | 创建、结构检查、文本替换、格式规范化 | 报告、方案、说明书、业务文档 |
-| PPTX | 创建、结构检查、格式规范化、布局审计 | 汇报、方案演示、自动化出稿 |
-| XLSX | 创建、检查、格式化、报表化处理 | 数据分析、测试集、运营报表 |
-| PDF | 创建、检查、合并、拆分、水印、页码 | 交付件、归档、组合输出 |
-| 格式转换 | Pandoc / LibreOffice Headless 转换 | Office ↔ PDF、Markdown / HTML 等 |
-| 运行时探查 | 动态发现 runtime、启动器与 Python 库健康度 | Agent 快速判断调用方式 |
-| 一键冒烟 | DOCX / PPTX / XLSX / PDF 四格式创建并读回 | 初始化后确认“装好即可用” |
-| 自动质量断言 | PDF 页数、关键词、空白页、最少字符断言 | 无视觉工具时先做机器验收 |
-| 渲染复核 | PDF → PNG + render review | 交付前视觉质量检查 |
-| 环境初始化 | bundled wheels 离线优先 + PyPI 兜底 + ready 缓存 | 沙箱、容器、内网环境快速准备 |
+| DOCX | `scripts/docx/edit.py` | 段落增删改、段落格式、Run 字体、表格单元格、合并、页边距、插图 |
+| XLSX | `scripts/xlsx/edit.py` | 单元格/公式、范围写入、行列增删、合并、样式、宽高、冻结、筛选、图表、Sheet 管理 |
+| PPTX | `scripts/pptx/edit.py` | 文本、字体、形状位置与尺寸、文本框、图片、删除形状、增页 |
+| PDF | 独立原子脚本 | inspect、merge、split、stamp、create |
 
-详细能力矩阵见 [`references/capabilities.md`](references/capabilities.md)。
+这些入口使用 JSON operation list 表达“要修改什么”，适合 Agent 根据任务动态组合，而不是绑定固定模板。
 
-## 2.1.0 重点优化
+### 2. 新增真实办公场景 SOP
 
-### 1. Agent Quick Start
+位于 [`skills/open-office-skill/references/sop/`](skills/open-office-skill/references/sop/README.md)：
 
-初始化成功后，Skill 会尝试在 `$HOME/.local/bin` 生成：
+- Excel 数据分析并形成报告
+- Excel 清洗、校验与报表整理
+- Word 文档审阅、润色与精细修改
+- PPT 汇报材料重构与美化
+- Office 格式转换与交付验收
 
-```bash
-office-python
-office-run
+### 3. 保留并强化质量闭环
+
+```text
+inspect
+  ↓
+判断修改策略
+  ↓
+原子精细操作
+  ↓
+结构复核
+  ↓
+PDF 机器断言
+  ↓
+PNG 视觉检查
+  ↓
+局部返修
 ```
 
-它们会自动处理 Skill Python runtime 的 `PYTHONPATH`，Agent 不需要先阅读源码再猜运行时目录。
+### 4. 独立 docs 版本留痕
 
-### 2. 一键验证“环境是否真的可用”
+从 0.1.1 起，项目使用 [`docs/versions/`](docs/versions/) 保存每个版本的背景、改动、能力效果、验收和后续方向：
 
-```bash
-office-run scripts/common/smoke.py
-```
+- [`0.1.0.md`](docs/versions/0.1.0.md)：此前能力基线
+- [`0.1.1.md`](docs/versions/0.1.1.md)：精细原子能力 + 场景 SOP
 
-会在临时目录分别创建并读回 DOCX、PPTX、XLSX、PDF，返回 JSON 结果；exit code `0` 表示四种格式全部通过。
+后续每个版本都新增独立文档，不覆盖历史记录。
 
-### 3. 动态运行时探查
+## 核心能力矩阵
 
-```bash
-office-run scripts/common/runtime_probe.py
-```
+| 能力域 | 能力 |
+| --- | --- |
+| DOCX | create / inspect / edit / format / replace |
+| PPTX | create / inspect / edit / format / audit |
+| XLSX | create / inspect / edit / format |
+| PDF | create / inspect / merge / split / stamp |
+| 转换 | Pandoc / LibreOffice Headless |
+| 渲染 | PDF → PNG |
+| 质量 | check_pdf / render review |
+| 环境 | offline-first init / runtime probe / smoke / ready cache |
+| 方法 | 真实办公场景 SOP |
 
-输出 Skill 根目录、runtime、启动器位置、四类 Python 库 import 健康度和推荐 `PYTHONPATH`，避免硬编码 `/home/...` 等环境路径。
-
-### 4. PDF 自动质量断言
-
-```bash
-office-run scripts/quality/check_pdf.py out.pdf \
-  --expect-pages 9 \
-  --expect-text "合计,结论,建议" \
-  --no-blank \
-  --min-chars 20
-```
-
-机器断言通过后，再进入 PDF → PNG 的视觉检查流程。
-
-### 5. ready 缓存
-
-`auto/init.py` 在首次成功后写入 `.ready.json`，以 requirements 哈希和 CPU 架构作为失效条件。缓存命中时跳过重复逐包校验；需要完整重验时可使用：
-
-```bash
-python3 auto/init.py --force-check
-```
-
-完整 2.1.0 改动说明见 [`references/releases/2.1.0.md`](references/releases/2.1.0.md)。
+更详细说明见 [`references/capabilities.md`](references/capabilities.md)。
 
 ## 仓库结构
 
 ```text
 open-office-skill/
 ├── README.md
-├── VERSION                       # 仓库当前版本：2.1.0
+├── VERSION                       # 0.1.1
 ├── CHANGELOG.md
-├── LICENSE                       # 仓库级 MIT License
-├── .gitignore
+├── LICENSE
 ├── bin/
-│   └── package_skills.py         # 将 skills 下的 Skill 快速打包为 ZIP
-├── references/
+│   └── package_skills.py
+├── docs/
 │   ├── README.md
-│   ├── project-background.md
-│   ├── capabilities.md
-│   ├── architecture-runtime.md
-│   ├── packaging-release.md
-│   ├── license-compliance.md
-│   ├── github-repository.md
-│   ├── project-whitepaper.md
-│   └── releases/
-│       └── 2.1.0.md
+│   ├── design/
+│   │   └── atomic-capability-and-sop.md
+│   └── versions/
+│       ├── 0.1.0.md
+│       └── 0.1.1.md
+├── references/                   # 项目级长期参考资料
 └── skills/
-    └── open-office-skill/        # 最新 2.1.0 Skill，本体保持原样
+    └── open-office-skill/
         ├── SKILL.md
-        ├── VERSION
+        ├── VERSION               # 0.1.1
         ├── auto/
         ├── scripts/
+        │   ├── docx/
+        │   ├── xlsx/
+        │   ├── pptx/
+        │   ├── pdf/
+        │   ├── convert/
+        │   ├── quality/
+        │   └── common/
+        ├── references/
+        │   └── sop/
         ├── wheels/
         ├── examples/
-        ├── references/
-        ├── docs/
         └── test/
 ```
 
 ## 快速开始
 
-### 1. 获取项目
-
-```bash
-git clone <your-repository-url>
-cd open-office-skill
-```
-
-### 2. 进入核心 Skill 并初始化
-
 ```bash
 cd skills/open-office-skill
 python3 auto/init.py
-```
-
-初始化器会优先使用 Skill 自带的 bundled wheels；本地 wheel 不完整、架构未知或离线安装失败时，再自动回退 PyPI。
-
-### 3. 启用便捷启动器
-
-```bash
 export PATH="$HOME/.local/bin:$PATH"
-```
-
-### 4. 一键冒烟验证
-
-```bash
 office-run scripts/common/smoke.py
 ```
 
-### 5. 开始使用
+### 精细修改示例
 
-```bash
-# 探查运行时
-office-run scripts/common/runtime_probe.py
+先准备操作文件：
 
-# 示例：生成 DOCX
-office-run scripts/docx/create.py examples/docx-spec.json out.docx
-
-# 示例：PDF 自动断言
-office-run scripts/quality/check_pdf.py out.pdf --expect-text "结论" --no-blank
+```json
+[
+  {"op": "set_cell", "sheet": "Sheet1", "cell": "B2", "value": 100},
+  {"op": "set_formula", "sheet": "Sheet1", "cell": "B3", "formula": "SUM(B2:B2)"},
+  {"op": "set_column_width", "sheet": "Sheet1", "column": "B", "width": 18}
+]
 ```
 
-如果希望绕过 ready 缓存、完整重新校验：
+然后执行：
 
 ```bash
-python3 auto/init.py --force-check
+office-run scripts/xlsx/edit.py input.xlsx operations.json output.xlsx
 ```
 
-> `pandoc`、LibreOffice、Poppler 等属于系统级运行时依赖，应由宿主机/沙箱镜像提供。Python 层依赖由 Skill 自身初始化器管理。详见 [`references/architecture-runtime.md`](references/architecture-runtime.md)。
+DOCX / PPTX 同理：
+
+```bash
+office-run scripts/docx/edit.py input.docx operations.json output.docx
+office-run scripts/pptx/edit.py input.pptx operations.json output.pptx
+```
+
+> 具体操作应由 Agent 根据用户目标和 SOP 动态组合，不建议把 operation list 固化成业务模板。
 
 ## 一键打包 Skill
 
-在**仓库根目录**执行：
+在项目根目录执行：
 
 ```bash
-python3 bin/package_skills.py
-```
-
-脚本扫描 `skills/` 下的一级文件夹，并在当前执行目录生成：
-
-```text
-open-office-skill.zip
-```
-
-ZIP 保留 Skill 文件夹作为顶层目录，解压后可直接得到完整 Skill。
-
-常用参数：
-
-```bash
-# 只打包指定 Skill
-python3 bin/package_skills.py open-office-skill
-
-# 指定输出目录
-python3 bin/package_skills.py --output-dir ./dist
-
-# 覆盖已有 ZIP
 python3 bin/package_skills.py --force
 ```
 
-更多说明见 [`references/packaging-release.md`](references/packaging-release.md)。
+会将 `skills/` 下的一级 Skill 分别打包到当前目录。
 
-## 开源与许可
+## 版本管理
 
-仓库自身新增的代码和项目级文档以 **MIT License** 发布，见 [`LICENSE`](LICENSE)。
+项目从当前开源基线采用 `0.1.x` 版本线：
 
-`skills/open-office-skill/` 内随 Skill 分发的第三方 Python wheels，以及运行时使用的 LibreOffice、Pandoc、Poppler 等组件，继续遵循各自许可证，不因本仓库采用 MIT 而被重新授权。具体见：
+- **0.1.0**：此前已有 Office 创建、检查、格式化、转换、运行时与质量能力基线。
+- **0.1.1**：新增精细原子编辑能力和真实办公场景 SOP，并建立 `docs/versions/` 版本效果留痕机制。
 
-- [`skills/open-office-skill/THIRD_PARTY_NOTICES.md`](skills/open-office-skill/THIRD_PARTY_NOTICES.md)
-- [`skills/open-office-skill/ORIGIN.md`](skills/open-office-skill/ORIGIN.md)
-- [`references/license-compliance.md`](references/license-compliance.md)
+详见 [`CHANGELOG.md`](CHANGELOG.md) 与 [`docs/versions/`](docs/versions/)。
 
-## 设计原则
+## 开源协议
 
-- **Skill 本体独立**：仓库负责组织、说明和发布，不侵入最新 Skill 实现。
-- **装好即可验证**：初始化后通过 `smoke.py` 快速确认四格式工作链路。
-- **路径动态探查**：避免 Agent 依赖固定 HOME 或固定 sandbox 路径。
-- **离线优先**：能使用 bundled wheels 时不依赖外网，缺失再联网兜底。
-- **重复运行更快**：ready 缓存减少重复初始化检查成本。
-- **质量可机器判断**：先 `check_pdf.py` 自动断言，再进入渲染视觉复核。
-- **多架构友好**：当前核心 Skill 覆盖 Linux `amd64` / `arm64`。
-- **合规优先**：仓库代码 MIT，第三方依赖许可证边界独立保留。
+项目自身代码和文档使用 **MIT License**。Skill 分发的第三方 Python wheels 仍遵循各自上游许可证，详见 [`skills/open-office-skill/THIRD_PARTY_NOTICES.md`](skills/open-office-skill/THIRD_PARTY_NOTICES.md)。
 
-## 文档导航
+## Project Description
 
-| 文档 | 内容 |
-| --- | --- |
-| [`project-background.md`](references/project-background.md) | 项目背景、定位、目标与典型 Agent 场景 |
-| [`capabilities.md`](references/capabilities.md) | DOCX / PPTX / XLSX / PDF / 验证 / 质量能力矩阵 |
-| [`architecture-runtime.md`](references/architecture-runtime.md) | 初始化器、启动器、runtime probe、ready 缓存和多架构策略 |
-| [`packaging-release.md`](references/packaging-release.md) | Skill 打包、校验与 GitHub Release 建议 |
-| [`license-compliance.md`](references/license-compliance.md) | MIT 与第三方依赖合规边界 |
-| [`project-whitepaper.md`](references/project-whitepaper.md) | 当前 2.1.0 项目能力白皮书 |
-| [`releases/2.1.0.md`](references/releases/2.1.0.md) | 2.1.0 原始优化改动说明 |
-| [`github-repository.md`](references/github-repository.md) | GitHub Description 与 Topics 建议 |
-
-## Roadmap
-
-- 增加更多可独立分发的 Office / Document Skills；
-- 增加更多 Python 版本和 Linux 架构 wheel 组合；
-- 增加 GitHub Actions 自动测试、ZIP 打包和 Release Artifact；
-- 扩展文档模板、渲染审计规则与回归测试集；
-- 增加 SBOM 与自动化 License Scan 流程。
-
-## License
-
-MIT © 2026 AgentHub Contributors
+> Fine-grained Office automation Skill for AI Agents, combining composable DOCX/PPTX/XLSX/PDF operations, real-world office SOPs, and verifiable quality workflows.

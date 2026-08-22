@@ -1,74 +1,77 @@
-# OpenOffice Skill
+# open-office-skill
 
-A clean-room, MIT-licensed aggregate Office skill for AgentHub Sandbox.
+> Version: **0.1.1** · License: MIT
 
-## Scope
+A fine-grained Office automation Skill for AI Agents and Sandbox environments.
 
-- DOCX: create, inspect, edit, professional layout normalization.
-- PPTX: create, inspect, edit, layout normalization and basic layout audit.
-- XLSX: create, inspect, edit, reporting-style formatting and charts.
-- PDF: create, inspect, merge, split, watermark/page-number overlay.
-- Conversion: Pandoc conversions and LibreOffice headless Office-to-PDF/Office conversions.
-- Quality loop: edit -> render to PDF -> render pages to PNG -> inspect -> revise.
+## What this Skill is
 
-## Runtime model
+This is **not** a fixed Office template generator. It provides three layers:
 
-The unified AgentHub Sandbox image should provide system-level runtime:
-`pandoc`, `libreoffice-nogui`, `poppler-utils`, and `fonts-noto-cjk`.
+1. **Atomic capabilities** — precise DOCX/PPTX/XLSX/PDF operations.
+2. **Inspection & quality** — structure inspection, audit, PDF assertions and rendering.
+3. **Scenario SOPs** — real office work procedures that guide Agent decisions without fixing the output template.
 
-After the Skill is installed, run:
+## Quick Start
 
 ```bash
 python3 auto/init.py
+export PATH="$HOME/.local/bin:$PATH"
+office-run scripts/common/smoke.py
 ```
 
-`auto/init.py` runs as the normal `sandbox` user. It never calls apt/sudo and never writes to
-system directories. It checks system commands first and installs only missing Python packages
-into:
+## Core scripts
 
-```text
-~/.sandbox-agent/runtime/open-office-skill/python
-```
+### DOCX
+- `scripts/docx/create.py`
+- `scripts/docx/inspect.py`
+- `scripts/docx/edit.py` — fine-grained operations
+- `scripts/docx/format.py`
+- `scripts/docx/replace.py`
 
-### Multi-architecture, offline-first installation
+### XLSX
+- `scripts/xlsx/create.py`
+- `scripts/xlsx/inspect.py`
+- `scripts/xlsx/edit.py` — fine-grained operations
+- `scripts/xlsx/format.py`
 
-The initializer is multi-architecture aware:
+### PPTX
+- `scripts/pptx/create.py`
+- `scripts/pptx/inspect.py`
+- `scripts/pptx/edit.py` — fine-grained operations
+- `scripts/pptx/format.py`
+- `scripts/pptx/audit.py`
 
-1. Detect architecture via `platform.machine()` (`x86_64` -> `amd64`, `aarch64` -> `arm64`, others kept as-is).
-2. **Offline-first**: install missing packages from the bundled `wheels/` directory
-   (`wheels/any` is architecture-independent; `wheels/<arch>` holds platform wheels such as
-   lxml / Pillow / charset-normalizer). No network needed.
-3. **PyPI fallback**: if a local wheel is missing, the architecture is unknown, or the offline
-   install fails, it automatically installs from PyPI.
+### PDF / Conversion / Quality
+- `scripts/pdf/*`
+- `scripts/convert/*`
+- `scripts/quality/check_pdf.py`
+- `scripts/quality/render_review.py`
 
-Bundled wheels (Python 3.11, manylinux):
+## Scenario SOPs
 
-```text
-wheels/any/     8 pure-Python wheels (~3.4 MB) — cross-architecture
-wheels/amd64/   3 platform wheels (~12 MB) — x86_64
-wheels/arm64/   3 platform wheels (~11 MB) — aarch64
-```
+See [`references/sop/README.md`](references/sop/README.md). SOPs describe real-world working stages and decisions, not fixed metrics, layouts, colors or chapter templates.
 
-Adding a new architecture: download wheels for it into `wheels/<arch>/` and re-run init; the
-script picks the directory by the detected arch automatically. If the runtime Python version
-changes, re-download the platform wheels for that Python version (pure-Python wheels in `any/`
-remain valid).
+## Fine-grained editing
 
-Useful flags:
+Each `edit.py` consumes a JSON list of operations, enabling the Agent to inspect a file, choose only the required changes, apply them, and verify the result.
+
+Example:
 
 ```bash
-python3 auto/init.py --check-only     # non-mutating check
-python3 auto/init.py --force-online   # skip local wheels, force PyPI
-python3 auto/init.py --wheels-dir X   # custom wheels directory
+office-run scripts/xlsx/edit.py input.xlsx operations.json output.xlsx
 ```
 
-Run the unit tests with:
+The recommended workflow is:
 
-```bash
-python3 test/test_init_adaptive.py
+```text
+inspect → decide → precise edit → verify → render → local revision
 ```
 
-## License design
+## Runtime
 
-The source in this repository is original and MIT licensed. Third-party runtime components are
-not copied into this repository and keep their own licenses. See `THIRD_PARTY_NOTICES.md`.
+Python dependencies are installed offline-first from bundled wheels. `office-python` and `office-run` automatically inject the runtime path. Use `runtime_probe.py` when environment discovery is needed.
+
+## License
+
+Skill source is MIT. Bundled third-party wheels keep their upstream licenses; see `THIRD_PARTY_NOTICES.md`.

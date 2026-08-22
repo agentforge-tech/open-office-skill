@@ -1,27 +1,35 @@
 # Changelog
 
-本文件记录 `open-office-skill` GitHub 仓库级版本变化。Skill 自身的详细实现改动以 `references/releases/` 中对应版本说明为准。
+All notable changes to `open-office-skill` are recorded here. Detailed version effect reports are kept under `docs/versions/`.
 
-## 2.1.0 - 2026-08-22
+## 0.1.1 - 2026-08-22
 
-本次仓库升级以用户提供的 `open-office-skill 2.1.0` Skill 包为唯一 Skill 本体，仓库层不修改其内部实现。
+### Added
 
-核心变化：
+- Added `scripts/docx/edit.py` for fine-grained DOCX paragraph, run, table, margin and picture operations.
+- Added `scripts/xlsx/edit.py` for cells, formulas, ranges, rows/columns, styles, dimensions, filters, charts and sheet operations.
+- Added `scripts/pptx/edit.py` for text, typography, shape geometry, text boxes, images and slide-level edits.
+- Added `references/sop/` with five real-world Office scenario SOPs.
+- Added `test/test_atomic_edit.py` to verify DOCX/XLSX/PPTX atomic editing.
+- Removed the hard-coded `/home/sandbox/...` test path from `test_init_adaptive.py`; tests now resolve the Skill root dynamically.
+- Added project-level `docs/` with version-by-version capability/effect records.
 
-- 新增 `office-python` / `office-run` 便捷启动器，降低 Agent 对 `PYTHONPATH` 的感知成本；
-- 新增 `scripts/common/runtime_probe.py`，动态探查 runtime 与推荐调用方式；
-- 新增 `scripts/common/smoke.py`，一键验证 DOCX / PPTX / XLSX / PDF 四格式读写链路；
-- 新增 `scripts/quality/check_pdf.py`，支持页数、关键词、空白页、最少字符等 PDF 自动质量断言；
-- `auto/init.py` 新增 ready 缓存与 `--force-check`，缓存命中时显著降低重复初始化校验成本；
-- `SKILL.md` 增加 Agent Quick Start、运行时探查、最短使用路径和自动质量断言说明；
-- 仓库 README 与 `references/` 同步升级到 2.1.0。
+### Changed
 
-详见：[references/releases/2.1.0.md](references/releases/2.1.0.md)。
+- Reset and unified project + Skill version line to `0.1.x`; current version is `0.1.1`.
+- Repositioned the project from “Office document generation utilities” to “fine-grained Office operations + real-world SOPs + quality loop”.
+- Updated root README, Skill README, SKILL.md, capability/reference docs and release guidance.
+- SOPs explicitly avoid fixed metrics, fixed chapter structures, fixed colors and template-locked workflows.
 
-## 2.0.0 - 2026-08-22
+### Compatibility
 
-- 建立 `open-office-skill` 开源仓库结构；
-- 引入 `skills/open-office-skill/` 独立 Skill 发布单元；
-- 提供 `bin/package_skills.py` 一键 ZIP 打包；
-- 建立项目背景、能力矩阵、运行时架构、打包发布和 License 合规文档；
-- Skill 采用 bundled wheels 离线优先 + PyPI 联网兜底的初始化策略。
+- Existing create / inspect / format / replace / PDF / conversion / runtime interfaces remain available.
+- New edit scripts are additive and operate on copies by default through explicit input/output arguments.
+
+Detailed report: [`docs/versions/0.1.1.md`](docs/versions/0.1.1.md).
+
+## 0.1.0 - 2026-08-22
+
+Initial open-source baseline. It already contained DOCX/PPTX/XLSX/PDF creation and inspection, formatting, conversion/rendering, offline-first initialization, runtime probing, smoke tests, PDF machine assertions and ready-cache optimization.
+
+Baseline record: [`docs/versions/0.1.0.md`](docs/versions/0.1.0.md).
