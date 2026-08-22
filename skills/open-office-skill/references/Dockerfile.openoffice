@@ -1,0 +1,90 @@
+FROM node:22-bookworm-slim
+
+# 预创建 Agent 环境目录；运行时的实例独立 HOME volume 会继承目录结构和属主。
+#
+# 安装的软件包说明：
+# - python3: Python 3 运行时环境，用于执行 Python 脚本和工具
+# - python3-pip: Python 包管理工具，用于安装第三方 Python 库（如 requests、pandas）
+# - python3-yaml: Python 的 YAML 解析库，用于读写 YAML 配置文件
+# - ripgrep (rg): 高性能文本搜索工具，比 grep 更快，支持正则表达式和递归搜索
+# - ca-certificates: CA 证书包，确保 HTTPS/SSL 连接可信，访问外部 API 必需
+# - curl: 命令行 HTTP 客户端，支持 HTTP/HTTPS/FTP 等协议，用于 API 调用、文件下载、网络调试
+# - git: 分布式版本控制系统，用于克隆代码仓库、管理版本和拉取依赖
+# - vim: 文本编辑器，同时提供 vi、vim 命令
+# - openssh-client: SSH 客户端工具，提供 ssh、scp、sftp 等命令，用于远程登录和文件传输
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y \
+        python3 \
+        python3-pip \
+        python3-yaml \
+        ripgrep \
+        ca-certificates \
+        curl \
+        git \
+        vim \
+        openssh-client \
+    && rm -rf /var/lib/apt/lists/* \
+    \
+    # 创建 sandbox 普通用户
+    && useradd --create-home --uid 10001 sandbox \
+    \
+    # 初始化 root 用户密码为 agenthub
+    && echo 'root:agenthub' | chpasswd \
+    \
+    # 初始化工作目录和 Agent Skill 目录
+    && mkdir -p /workspace /home/sandbox/.sandbox-agent/skills \
+    && chown -R sandbox:sandbox /workspace /home/sandbox
+
+# 使用独立可执行文件提供 ll，确保 Bash、sh 以及非交互命令环境下都能直接调用。
+COPY ll /usr/local/bin/ll
+RUN chmod 0755 /usr/local/bin/ll
+
+# 安装 ttyd（浏览器 Web 终端服务）。
+# 固定版本静态二进制，避免包管理器版本漂移；amd64 使用 ttyd.x86_64。
+# 该二进制不依赖运行期写可执行文件：只读根文件系统下可正常执行，运行期只写 /tmp（tmpfs）。
+ADD https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64 \
+    /usr/local/bin/ttyd
+
+RUN chmod 0755 /usr/local/bin/ttyd \
+    && ttyd --version
+
+# -----------------------------------------------------------------------------
+# Office / Document Runtime（独立安装块）
+# -----------------------------------------------------------------------------
+# 说明：
+# - pandoc: DOCX / Markdown / HTML / EPUB 等文本型格式转换
+# - libreoffice-nogui: 无 GUI 的 Office 运行时，支持 Writer / Calc / Impress 等 headless 转换
+# - poppler-utils: 提供 pdfinfo / pdftoppm，用于 PDF 检查与页面渲染
+# - fonts-noto-cjk: 中日韩字体，保证中文办公文档渲染
+# - fonts-liberation2: 常见西文字体兼容替代
+# - fontconfig: 字体发现与匹配工具
+#
+# 该块刻意与前面的基础开发环境安装分离，后续便于独立调整、排查和统计镜像增量。
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y \
+        pandoc \
+        libreoffice-nogui \
+        poppler-utils \
+        fontconfig \
+        fonts-noto-cjk \
+        fonts-liberation2 \
+    && rm -rf /var/lib/apt/lists/* \
+    \
+    # 构建期健康检查：镜像构建成功即代表 Office Runtime 基础能力可用。
+    && pandoc --version | head -n 1 \
+    && soffice --version \
+    && pdfinfo -v 2>&1 | head -n 1 \
+    && pdftoppm -v 2>&1 | head -n 1 \
+    && fc-match 'Noto Sans CJK SC' | head -n 1
+
+# 切换到 sandbox 普通用户（非 root 运行，遵循安全最佳实践）
+USER sandbox
+
+# 设置工作目录为 /workspace
+WORKDIR /workspace
+
+# 容器启动后保持运行，捕获退出信号优雅终止
+# - trap: 捕获 TERM 和 INT 信号，执行 exit 0 正常退出
+# - while 循环: 每 3600 秒（1 小时）执行一次 sleep，保持容器活跃
+# - wait $!: 等待后台进程结束，确保信号能被正确传递
+CMD ["sh", "-lc", "trap 'exit 0' TERM INT; while :; do sleep 3600 & wait $!; done"]

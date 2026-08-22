@@ -1,0 +1,17 @@
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local artifacts
+*.log
+/dist/
+/build/
+
+# Generated Skill packages in repository root
+/*.zip

@@ -1,0 +1,14 @@
+# Direct dependencies
+python-docx==1.2.0
+python-pptx==1.0.2
+openpyxl==3.1.5
+pypdf==5.9.0
+reportlab==4.4.9
+Pillow==12.3.0
+
+# Locked transitive dependencies for reproducibility/license review
+lxml==6.1.1
+typing_extensions==4.16.0
+XlsxWriter==3.2.9
+et_xmlfile==2.0.0
+charset-normalizer==3.4.7
