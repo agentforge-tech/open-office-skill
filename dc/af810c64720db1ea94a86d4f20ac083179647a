@@ -1,0 +1,102 @@
+CHANGELOG.md
+  h_415c008e101ba5 3-62,71-73,77-78,84
+README.md
+  h_415c008e101ba5 3,6,11,13,16,18,20,22,24,26-32,35-41,44,46-50,52,54,56-58,60,62,64-71,73-77,80-137,140-144,146-148,150,152,154-157,159-169,171,173,175,177,179,181-197,199-201,210,213,216,219,224,227-228,231,233-261,263,265,267,269-271,273,275,277
+VERSION
+  h_415c008e101ba5 1
+bin/start_iteration.py
+  h_415c008e101ba5 1-65
+docs/README.md
+  h_415c008e101ba5 3-5,12-21,24-32,34-43,45,47,50-52
+docs/design/atomic-capability-and-sop.md
+  h_415c008e101ba5 59-65
+docs/design/scenario-sop-routing.md
+  h_415c008e101ba5 1-62
+docs/iterations/0.1.2/0.1.2.md
+  h_415c008e101ba5 1-120
+docs/iterations/0.1.2/retrospective.md
+  h_415c008e101ba5 1-96
+docs/iterations/0.1.3/0.1.3.md
+  h_415c008e101ba5 1-102
+docs/iterations/0.1.3/retrospective.md
+  h_415c008e101ba5 1-41
+docs/iterations/README.md
+  h_415c008e101ba5 1-40
+docs/versions/0.1.1.md
+  h_415c008e101ba5 71-72,130
+references/README.md
+  h_415c008e101ba5 3,8,15
+references/architecture-runtime.md
+  h_415c008e101ba5 3,33-40
+references/capabilities.md
+  h_415c008e101ba5 3,21,29,33-35,41-46,56-59,63-67
+references/github-repository.md
+  h_415c008e101ba5 13,18-19
+references/license-compliance.md
+  h_415c008e101ba5 3
+references/packaging-release.md
+  h_415c008e101ba5 3,18,29-30,32-39
+references/project-background.md
+  h_415c008e101ba5 3,26-33
+references/project-whitepaper.md
+  h_415c008e101ba5 3,36-44
+skills/open-office-skill/README.md
+  h_415c008e101ba5 3,7,9,11-15,25-40,45,52-53,57,59,68-69,71,73-81,83,85,88,91-92
+skills/open-office-skill/SKILL.md
+  h_415c008e101ba5 3,15-17,19-25,112,116-117,132,138-139,165,167-168,174-210,214,216,218,220-221,223,231-234
+skills/open-office-skill/VERSION
+  h_415c008e101ba5 1
+skills/open-office-skill/docs/OVERVIEW.md
+  h_415c008e101ba5 1,52-64
+skills/open-office-skill/examples/pptx-primitives-spec.json
+  h_415c008e101ba5 1-66
+skills/open-office-skill/references/sop/README.md
+  h_415c008e101ba5 1,3,5,7-11,13,15-61
+skills/open-office-skill/references/sop/analysis-to-presentation.md
+  h_415c008e101ba5 1-23
+skills/open-office-skill/references/sop/document-creation-from-materials.md
+  h_415c008e101ba5 1-26
+skills/open-office-skill/references/sop/document-polish-and-revision.md
+  h_415c008e101ba5 1-5,8-15
+skills/open-office-skill/references/sop/multi-source-material-integration.md
+  h_415c008e101ba5 1-22
+skills/open-office-skill/references/sop/office-format-conversion-and-delivery.md
+  h_415c008e101ba5 1-5,8,10-15
+skills/open-office-skill/references/sop/office-quality-and-local-repair.md
+  h_415c008e101ba5 1-20
+skills/open-office-skill/references/sop/presentation-rework-and-polish.md
+  h_415c008e101ba5 1-5,8-15
+skills/open-office-skill/references/sop/skill-feedback-and-improvement.md
+  h_415c008e101ba5 1-37
+skills/open-office-skill/references/sop/spreadsheet-analysis-to-report.md
+  h_415c008e101ba5 1,3,5,9-16
+skills/open-office-skill/references/sop/spreadsheet-cleaning-and-standardization.md
+  h_415c008e101ba5 1-5,8-16
+skills/open-office-skill/scripts/common/layout.py
+  h_415c008e101ba5 1-36
+skills/open-office-skill/scripts/convert/office_convert.py
+  h_415c008e101ba5 9-13,18-76
+skills/open-office-skill/scripts/pptx/audit.py
+  h_415c008e101ba5 9-11,13-14,16-83
+skills/open-office-skill/scripts/pptx/create.py
+  h_415c008e101ba5 9-11,13-15,17-20,22-264
+skills/open-office-skill/scripts/quality/render_audit.py
+  h_415c008e101ba5 1-112
+skills/open-office-skill/scripts/quality/verify.py
+  h_415c008e101ba5 1-104
+skills/open-office-skill/scripts/xlsx/analyze.py
+  h_415c008e101ba5 1-125
+skills/open-office-skill/test/test_v012.py
+  h_415c008e101ba5 1-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.23",
+  "base_commit_sha": "dcaf810c64720db1ea94a86d4f20ac083179647a",
+  "prompts": {},
+  "humans": {
+    "h_415c008e101ba5": {
+      "author": "changlu <939974883@qq.com>"
+    }
+  }
+}
