@@ -1,0 +1,39 @@
+skills/open-office-skill/README.md
+  s_a940b9e634b78f::t_be017422289fc9 1-74
+skills/open-office-skill/SKILL.md
+  s_a940b9e634b78f::t_710a0ff2863107 1-109
+skills/open-office-skill/THIRD_PARTY_NOTICES.md
+  s_a940b9e634b78f::t_6e0576eba4a1db 1-53
+skills/open-office-skill/VERSION
+  s_e9aea00ed00714::t_11e9995d4e235c 1
+skills/open-office-skill/auto/init.py
+  s_a940b9e634b78f::t_870cd621cc3546 1-382
+skills/open-office-skill/scripts/common/runtime.py
+  s_a940b9e634b78f::t_8a6cd9ae25099b 1-32
+skills/open-office-skill/test/test_init_adaptive.py
+  s_a940b9e634b78f::t_98e59892a5452a 1-159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.23",
+  "base_commit_sha": "a10d011c46c6e3c633c6f947af22d0b9ba78c7f8",
+  "prompts": {},
+  "sessions": {
+    "s_a940b9e634b78f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0288b-91b7-72e1-91c2-d4545d72fed5",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "changlu <939974883@qq.com>"
+    },
+    "s_e9aea00ed00714": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a02552-87f6-7992-a95d-4b32337fac37",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "changlu <939974883@qq.com>"
+    }
+  }
+}
