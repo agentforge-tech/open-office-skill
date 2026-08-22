@@ -1,0 +1,116 @@
+CHANGELOG.md
+  h_415c008e101ba5 3-4,9-64
+CHANGELOG.zh-CN.md
+  h_415c008e101ba5 1-127
+README.en.md
+  h_415c008e101ba5 1-178
+README.md
+  h_415c008e101ba5 3-5,8,13,15,17,19,21,23-28,30,32,34-36,38,40,43-49,51,53,55,58,60,62-69,71,73,75-77,79,81,84,87,89,91,94,97,99,101,103,105,107-119,122,124,126-128,131,133-135,137-139,142,144,146,149,152,154,156,158,160-163,165-167,169,173-175,178,181,183,185,202-208,215-245,249-255,259,261-262,265,267,269
+VERSION
+  h_415c008e101ba5 1
+bin/start_iteration.py
+  h_415c008e101ba5 38,45
+docs/README.md
+  h_415c008e101ba5 12,20-23,25,57-62
+docs/design/atomic-capability-and-sop.md
+  h_415c008e101ba5 66-70
+docs/design/office-task-model-and-execution-protocol.md
+  h_415c008e101ba5 1-60
+docs/iterations/0.1.4/0.1.4.md
+  h_415c008e101ba5 1-86
+docs/iterations/0.1.4/retrospective.md
+  h_415c008e101ba5 1-53
+docs/iterations/0.1.5/0.1.5.md
+  h_415c008e101ba5 1-103
+docs/iterations/0.1.5/retrospective.md
+  h_415c008e101ba5 1-240
+docs/iterations/README.md
+  h_415c008e101ba5 41-56
+docs/research/README.md
+  h_415c008e101ba5 1-7
+docs/research/office-market-scenarios-and-sop-research-2026-08-22.md
+  h_415c008e101ba5 1-1004
+docs/versions/0.1.2.md
+  h_415c008e101ba5 1-8
+docs/versions/0.1.3.md
+  h_415c008e101ba5 1-8
+docs/versions/0.1.4.md
+  h_415c008e101ba5 1-8
+docs/versions/0.1.5.md
+  h_415c008e101ba5 1-20
+docs/versions/README.md
+  h_415c008e101ba5 1-10
+references/README.md
+  h_415c008e101ba5 8
+references/architecture-runtime.md
+  h_415c008e101ba5 3,41-45
+references/capabilities.md
+  h_415c008e101ba5 3,68-88
+references/github-repository.md
+  h_415c008e101ba5 13,20-30
+references/license-compliance.md
+  h_415c008e101ba5 3
+references/packaging-release.md
+  h_415c008e101ba5 3,29-30
+references/project-background.md
+  h_415c008e101ba5 3,34-38
+references/project-whitepaper.md
+  h_415c008e101ba5 3,45-49
+skills/open-office-skill/README.md
+  h_415c008e101ba5 3,17-34,62-63,84,118-121
+skills/open-office-skill/SKILL.md
+  h_415c008e101ba5 13,15-17,19,22,25-44,46,48-86,135,140-148,286,288-305
+skills/open-office-skill/VERSION
+  h_415c008e101ba5 1
+skills/open-office-skill/docs/OVERVIEW.md
+  h_415c008e101ba5 1,52,65-69
+skills/open-office-skill/references/sop/README.md
+  h_415c008e101ba5 5,7,9-11,13,15,17-25,27,29-38,40,42-43,45,47,49,51
+skills/open-office-skill/references/sop/analysis-to-presentation.md
+  h_415c008e101ba5 3-4,9-12
+skills/open-office-skill/references/sop/document-creation-from-materials.md
+  h_415c008e101ba5 3-4
+skills/open-office-skill/references/sop/document-polish-and-revision.md
+  h_415c008e101ba5 3-4,9-12,15,17-30
+skills/open-office-skill/references/sop/multi-source-material-integration.md
+  h_415c008e101ba5 3-4,9-12
+skills/open-office-skill/references/sop/office-format-conversion-and-delivery.md
+  h_415c008e101ba5 3-4
+skills/open-office-skill/references/sop/office-quality-and-local-repair.md
+  h_415c008e101ba5 3-4,9-19
+skills/open-office-skill/references/sop/office-unified-execution-protocol.md
+  h_415c008e101ba5 1-63
+skills/open-office-skill/references/sop/presentation-rework-and-polish.md
+  h_415c008e101ba5 3-4
+skills/open-office-skill/references/sop/skill-feedback-and-improvement.md
+  h_415c008e101ba5 3-4,20-27,31-33
+skills/open-office-skill/references/sop/spreadsheet-analysis-to-report.md
+  h_415c008e101ba5 3-4,9-12
+skills/open-office-skill/references/sop/spreadsheet-cleaning-and-standardization.md
+  h_415c008e101ba5 3-4
+skills/open-office-skill/scripts/common/docx_utils.py
+  h_415c008e101ba5 1-185
+skills/open-office-skill/scripts/docx/create.py
+  h_415c008e101ba5 14,26
+skills/open-office-skill/scripts/docx/edit.py
+  h_415c008e101ba5 13,39,43-47,54,63,70-75,92-109,117,120-126,134-135,141-158
+skills/open-office-skill/scripts/docx/format.py
+  h_415c008e101ba5 14,24,28,41
+skills/open-office-skill/scripts/docx/inspect.py
+  h_415c008e101ba5 8,10-11,13-159
+skills/open-office-skill/scripts/quality/check_pdf.py
+  h_415c008e101ba5 3,8-10,12,19,27-82,86-87,92,97,102,104-107,110,112,118,124-128,137,141-144
+skills/open-office-skill/test/test_v015.py
+  h_415c008e101ba5 1-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.23",
+  "base_commit_sha": "a073ab2710ddc237c28033969b0b7bad56815e12",
+  "prompts": {},
+  "humans": {
+    "h_415c008e101ba5": {
+      "author": "changlu <939974883@qq.com>"
+    }
+  }
+}
