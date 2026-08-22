@@ -1,0 +1,68 @@
+CHANGELOG.md
+  h_415c008e101ba5 9-44
+CHANGELOG.zh-CN.md
+  h_415c008e101ba5 9-45
+README.en.md
+  h_415c008e101ba5 3,8,122,128-129,143,145,147-154
+README.md
+  h_415c008e101ba5 3,8,173,179-180,215,217,219-226,228,254,260,262
+VERSION
+  h_415c008e101ba5 1
+docs/README.md
+  h_415c008e101ba5 23-25,27,61,64-67
+docs/iterations/0.1.6/0.1.6.md
+  h_415c008e101ba5 1-100
+docs/iterations/0.1.6/retrospective.md
+  h_415c008e101ba5 1-58
+docs/iterations/README.md
+  h_415c008e101ba5 57-62
+docs/versions/0.1.6.md
+  h_415c008e101ba5 1-15
+docs/versions/README.md
+  h_415c008e101ba5 11-12
+references/capabilities.md
+  h_415c008e101ba5 3,10-11,54,59-62,93-104
+skills/open-office-skill/README.md
+  h_415c008e101ba5 3,62-63,88-90,122,124
+skills/open-office-skill/SKILL.md
+  h_415c008e101ba5 98,135-136,143-144,151-152,229-232,236-254
+skills/open-office-skill/VERSION
+  h_415c008e101ba5 1
+skills/open-office-skill/docs/OVERVIEW.md
+  h_415c008e101ba5 1,52,70-83
+skills/open-office-skill/references/sop/document-polish-and-revision.md
+  h_415c008e101ba5 15,18,21
+skills/open-office-skill/references/sop/office-quality-and-local-repair.md
+  h_415c008e101ba5 24,26
+skills/open-office-skill/scripts/common/cli.py
+  h_415c008e101ba5 1-27
+skills/open-office-skill/scripts/common/render_cache.py
+  h_415c008e101ba5 1-52
+skills/open-office-skill/scripts/common/runtime_probe.py
+  h_415c008e101ba5 3,5-6,10,23,26-50,53,57-94
+skills/open-office-skill/scripts/docx/inspect.py
+  h_415c008e101ba5 51-112,124,139-173,230,234,237,242-244,252,254
+skills/open-office-skill/scripts/docx/retype.py
+  h_415c008e101ba5 1-143
+skills/open-office-skill/scripts/quality/compare_docs.py
+  h_415c008e101ba5 1-123
+skills/open-office-skill/scripts/quality/layout_consistency.py
+  h_415c008e101ba5 1-124
+skills/open-office-skill/scripts/quality/render_review.py
+  h_415c008e101ba5 9,11-13,15-45
+skills/open-office-skill/scripts/quality/verify.py
+  h_415c008e101ba5 15,65-67,71-73,75-77,83-90,92-93,97,111
+skills/open-office-skill/test/test_v016.py
+  h_415c008e101ba5 1-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.23",
+  "base_commit_sha": "3606ec61ca9b24ac2f6e73e83fc6eefe3dacd559",
+  "prompts": {},
+  "humans": {
+    "h_415c008e101ba5": {
+      "author": "changlu <939974883@qq.com>"
+    }
+  }
+}
