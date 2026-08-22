@@ -1,4 +1,4 @@
-# open-office-skill 0.1.1 Overview
+# open-office-skill 0.1.3 Overview
 
 ## Positioning
 
@@ -49,4 +49,16 @@ inspect existing asset
 
 ## Version
 
-Current version: `0.1.1`.
+Current version: `0.1.3`.
+
+## 0.1.2 additions
+
+- PPTX create supports composable textbox/rect/image/table/chart primitives.
+- XLSX analyze provides generic profiling without fixed business KPIs.
+- PPTX structural audit and render-aware boundary audit strengthen layout validation.
+- `quality/verify.py` validates existing DOCX/PPTX/PDF artifacts without generating content.
+- LibreOffice conversion prevents silent same-name overwrite by default.
+
+## 0.1.3 scenario routing
+
+0.1.3 keeps all 0.1.2 atomic capabilities and introduces a clearer real-work routing model: choose one primary scenario SOP, optionally add a small number of companion SOPs, compose precise operations, then verify and repair locally. New core work methods cover document creation from materials, multi-source integration, and reusable quality/local repair.

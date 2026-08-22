@@ -3,24 +3,74 @@ from __future__ import annotations
 
 import sys as _sys
 from pathlib import Path as _P
-# 移除脚本自身目录与 cwd，避免遮蔽标准库模块（如 inspect）
 _self_dir = str(_P(__file__).resolve().parent)
 _sys.path = [p for p in _sys.path if p not in ("", _self_dir)]
 
-import argparse, os
+import argparse
+import json
+import shutil
+import sys
+import tempfile
 from pathlib import Path
-import sys, tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.runtime import require_command, run
 
-p = argparse.ArgumentParser(description="Convert Office files with LibreOffice headless.")
-p.add_argument("input")
-p.add_argument("--to", required=True, help="LibreOffice output format, e.g. pdf, docx, xlsx, pptx")
-p.add_argument("--outdir", default=".")
-args = p.parse_args()
-outdir = Path(args.outdir).resolve(); outdir.mkdir(parents=True, exist_ok=True)
-profile = Path(tempfile.mkdtemp(prefix="lo-profile-"))
-env = {"SAL_USE_VCLPLUGIN": "svp"}
-cmd = [require_command("soffice"), f"-env:UserInstallation=file://{profile}", "--headless", "--convert-to", args.to, "--outdir", str(outdir), str(Path(args.input).resolve())]
-result = run(cmd, env=env)
-print(result.stdout.strip())
+
+def _target_extension(fmt: str) -> str:
+    return fmt.split(":", 1)[0].strip().lower()
+
+
+def _resolve_destination(source: Path, outdir: Path, fmt: str, conflict: str) -> Path:
+    dest = outdir / f"{source.stem}.{_target_extension(fmt)}"
+    if not dest.exists() or conflict == "overwrite":
+        return dest
+    if conflict == "error":
+        raise FileExistsError(f"output already exists: {dest}; choose --on-conflict suffix-source or overwrite")
+    if conflict == "suffix-source":
+        suffix = source.suffix.lower().lstrip(".") or "source"
+        candidate = outdir / f"{source.stem}-{suffix}.{_target_extension(fmt)}"
+        n = 2
+        while candidate.exists():
+            candidate = outdir / f"{source.stem}-{suffix}-{n}.{_target_extension(fmt)}"
+            n += 1
+        return candidate
+    raise ValueError(f"unknown conflict policy: {conflict}")
+
+
+def main():
+    p = argparse.ArgumentParser(description="Convert Office files with LibreOffice headless and explicit collision handling.")
+    p.add_argument("input")
+    p.add_argument("--to", required=True, help="LibreOffice output format, e.g. pdf, docx, xlsx, pptx")
+    p.add_argument("--outdir", default=".")
+    p.add_argument("--on-conflict", choices=["suffix-source", "error", "overwrite"], default="suffix-source",
+                   help="default suffix-source prevents silent overwrite, e.g. report.docx -> report-docx.pdf")
+    args = p.parse_args()
+
+    source = Path(args.input).resolve()
+    outdir = Path(args.outdir).resolve(); outdir.mkdir(parents=True, exist_ok=True)
+    final_dest = _resolve_destination(source, outdir, args.to, args.on_conflict)
+
+    workdir = Path(tempfile.mkdtemp(prefix="office-convert-"))
+    profile = Path(tempfile.mkdtemp(prefix="lo-profile-"))
+    try:
+        env = {"SAL_USE_VCLPLUGIN": "svp"}
+        cmd = [require_command("soffice"), f"-env:UserInstallation=file://{profile}", "--headless", "--convert-to", args.to, "--outdir", str(workdir), str(source)]
+        result = run(cmd, env=env)
+        generated = workdir / f"{source.stem}.{_target_extension(args.to)}"
+        if not generated.exists():
+            candidates = list(workdir.glob(f"{source.stem}.*"))
+            if len(candidates) == 1:
+                generated = candidates[0]
+            else:
+                raise RuntimeError(f"LibreOffice did not produce expected output for {source}; stdout={result.stdout!r}")
+        if final_dest.exists() and args.on_conflict == "overwrite":
+            final_dest.unlink()
+        shutil.move(str(generated), str(final_dest))
+        print(json.dumps({"input": str(source), "output": str(final_dest), "format": args.to, "conflict_policy": args.on_conflict}, ensure_ascii=False))
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+        shutil.rmtree(profile, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

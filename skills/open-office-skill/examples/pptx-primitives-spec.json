@@ -1,0 +1,66 @@
+{
+  "theme": {
+    "font": "Arial",
+    "text_color": "222222",
+    "title_size_pt": 28,
+    "body_size_pt": 16
+  },
+  "slides": [
+    {
+      "title": "Composable Office Primitives",
+      "elements": [
+        {
+          "type": "rect",
+          "name": "summary-background",
+          "left": 0.8,
+          "top": 1.5,
+          "width": 3.2,
+          "height": 1.2,
+          "fill": "EAF2F8",
+          "line": "C9DCEB"
+        },
+        {
+          "type": "textbox",
+          "name": "summary-text",
+          "text": "Compose higher-level layouts from primitives",
+          "left": 1.0,
+          "top": 1.78,
+          "width": 2.8,
+          "height": 0.7,
+          "size_pt": 16,
+          "bold": true
+        },
+        {
+          "type": "table",
+          "name": "example-table",
+          "left": 0.8,
+          "top": 3.1,
+          "width": 5.2,
+          "height": 1.7,
+          "rows": [
+            ["Category", "Value"],
+            ["A", 10],
+            ["B", 20]
+          ],
+          "header_style": {
+            "bold": true,
+            "fill": "D9EAF7"
+          }
+        },
+        {
+          "type": "chart",
+          "name": "example-chart",
+          "chart_type": "column",
+          "left": 6.4,
+          "top": 2.0,
+          "width": 5.6,
+          "height": 3.8,
+          "categories": ["A", "B"],
+          "series": [
+            {"name": "Value", "values": [10, 20]}
+          ]
+        }
+      ]
+    }
+  ]
+}

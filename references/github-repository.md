@@ -10,9 +10,10 @@
 
 ## Release
 
-当前推荐 Release：`v0.1.1`。
+当前推荐 Release：`v0.1.3`。
 
 Release Notes 应链接：
 
 - `CHANGELOG.md`
-- `docs/versions/0.1.1.md`
+- `docs/iterations/0.1.3/retrospective.md`
+- `docs/iterations/0.1.3/0.1.3.md`

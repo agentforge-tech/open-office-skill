@@ -1,6 +1,6 @@
 ---
 name: open-office-skill
-description: Fine-grained Office operations for AI Agents, combining composable DOCX/PPTX/XLSX/PDF editing, real-world office SOPs, conversion, rendering, and quality verification.
+description: Fine-grained Office operations for AI Agents, combining complete composable DOCX/PPTX/XLSX/PDF capabilities with a small set of real-world scenario SOPs, conversion, rendering, and quality verification.
 license: MIT
 ---
 
@@ -12,11 +12,17 @@ Use this Skill for Word, Excel, PowerPoint, PDF, and cross-format office work.
 
 This Skill is **not a fixed template generator**. Treat it as an Office expert with three layers:
 
-1. **Atomic capabilities** — precise operations that can be composed dynamically.
-2. **Inspection & quality** — inspect, audit, machine assertions, render review.
-3. **Scenario SOPs** — real-world work procedures describing how to observe, decide, operate, verify, and revise.
+1. **Atomic capabilities** — complete, precise operations that can be composed dynamically.
+2. **Inspection & quality** — inspect, audit, machine assertions, render review and local repair.
+3. **Scenario SOPs** — a small set of real-world work methods that cover most Office tasks and tell the Agent how to observe, decide, operate, verify, and revise.
 
-A scenario SOP must not force fixed business metrics, fixed chapter counts, fixed colors, or a fixed layout unless the user explicitly requests them.
+The routing principle is:
+
+```text
+real task → choose 1 primary SOP → optionally add 0~2 companion SOPs → compose atomic capabilities → verify → local repair
+```
+
+Do not create a new workflow merely because file formats are combined differently. `XLSX → DOCX → PPTX` is normally a composition of existing SOPs, not a dedicated fixed workflow. A scenario SOP must not force fixed business metrics, chapter counts, colors, layouts, page counts, or business templates unless the user explicitly requests them.
 
 ## Operating principles
 
@@ -103,8 +109,11 @@ office-run scripts/docx/edit.py input.docx ops.json output.docx
 
 - Create: `scripts/xlsx/create.py`
 - Inspect: `scripts/xlsx/inspect.py`
+- **Generic analysis/profile: `scripts/xlsx/analyze.py`**
 - **Fine-grained edit: `scripts/xlsx/edit.py`**
 - Global report formatting: `scripts/xlsx/format.py`
+
+`xlsx/analyze.py` provides generic column profiling (types, nulls, uniqueness, distributions, numeric/date stats and quality signals) without imposing business KPIs.
 
 `xlsx/edit.py` supports cell values/formulas, range writes, row/column insert/delete, merge/unmerge, style, width/height, freeze panes, filters, gridlines, sheet management, and basic charts.
 
@@ -120,11 +129,13 @@ Example:
 
 ### PPTX
 
-- Create: `scripts/pptx/create.py`
+- Create: `scripts/pptx/create.py` — composable `textbox / rect / image / table / chart` primitives; legacy `title + bullets` remains supported
 - Inspect: `scripts/pptx/inspect.py`
 - **Fine-grained edit: `scripts/pptx/edit.py`**
 - Global typography normalization: `scripts/pptx/format.py`
 - Layout audit: `scripts/pptx/audit.py`
+
+`pptx/create.py` accepts optional user-provided style tokens but does not impose built-in corporate themes or KPI templates. Compose higher-level layouts from primitives.
 
 `pptx/edit.py` supports shape text, typography, move/resize, text boxes, images, shape deletion, and slide addition.
 
@@ -151,22 +162,65 @@ PDF is fixed-layout. For complex reflow, reconstruct in a structured source form
 ### Conversion and rendering
 
 - Pandoc conversion: `scripts/convert/pandoc_convert.py`
-- LibreOffice conversion: `scripts/convert/office_convert.py`
+- LibreOffice conversion: `scripts/convert/office_convert.py` — collision-safe by default (`--on-conflict suffix-source`)
 - PDF page rendering: `scripts/convert/render_pdf.py`
+- Render boundary audit: `scripts/quality/render_audit.py`
+- Generic delivery verification: `scripts/quality/verify.py`
 
 Use Pandoc for text-centric semantic conversion and LibreOffice for fidelity-oriented Office conversion.
 
 ## Scenario SOP routing
 
-Read only the relevant SOP rather than treating every task the same:
+Route by the **real work method**, not by file extension. Read only the primary SOP and the minimum companion SOPs required.
+
+| Real user intent | Primary SOP | Typical companion SOPs |
+|---|---|---|
+| Analyze spreadsheet data, discover patterns, produce findings/report | `spreadsheet-analysis-to-report.md` | document creation / presentation creation / quality |
+| Clean, standardize, validate, or organize a workbook | `spreadsheet-cleaning-and-standardization.md` | quality / conversion |
+| Create a new Word report/plan/summary from source material | `document-creation-from-materials.md` | multi-source integration / quality |
+| Revise, polish, or reformat an existing Word file | `document-polish-and-revision.md` | quality |
+| Create a presentation from analysis, reports, notes, PDFs, or other material | `analysis-to-presentation.md` | multi-source integration / quality |
+| Rework or polish an existing presentation | `presentation-rework-and-polish.md` | quality |
+| Combine multiple heterogeneous Office/PDF/image sources into one deliverable | `multi-source-material-integration.md` | document creation or presentation creation / quality |
+| Convert formats, merge/split/stamp PDFs, prepare final delivery formats | `office-format-conversion-and-delivery.md` | quality |
+
+### Companion SOP
+
+Use [`references/sop/office-quality-and-local-repair.md`](references/sop/office-quality-and-local-repair.md) whenever the task is layout-sensitive, data-sensitive, or a formal deliverable. It validates existing output and drives precise local repair; it does not decide business content.
+
+### Composition examples
+
+```text
+"分析 Excel，给我 Word 报告，再做 PPT"
+  primary: spreadsheet-analysis-to-report
+  companion: document-creation-from-materials + analysis-to-presentation
+  final gate: office-quality-and-local-repair
+
+"把多个 Excel/Word/PDF 整理成一份汇报"
+  primary: multi-source-material-integration
+  companion: analysis-to-presentation + office-quality-and-local-repair
+
+"优化现有 PPT 第 6 页和整体一致性"
+  primary: presentation-rework-and-polish
+  companion: office-quality-and-local-repair
+```
+
+Do not invent a dedicated SOP for each industry, report name, metric set, or file-format sequence. Add a new core SOP only when repeated real cases reveal a genuinely different work method that cannot be covered cleanly by composition.
+
+Full index: [`references/sop/README.md`](references/sop/README.md).
 
 - [`references/sop/spreadsheet-analysis-to-report.md`](references/sop/spreadsheet-analysis-to-report.md)
 - [`references/sop/spreadsheet-cleaning-and-standardization.md`](references/sop/spreadsheet-cleaning-and-standardization.md)
+- [`references/sop/document-creation-from-materials.md`](references/sop/document-creation-from-materials.md)
 - [`references/sop/document-polish-and-revision.md`](references/sop/document-polish-and-revision.md)
+- [`references/sop/analysis-to-presentation.md`](references/sop/analysis-to-presentation.md)
 - [`references/sop/presentation-rework-and-polish.md`](references/sop/presentation-rework-and-polish.md)
+- [`references/sop/multi-source-material-integration.md`](references/sop/multi-source-material-integration.md)
 - [`references/sop/office-format-conversion-and-delivery.md`](references/sop/office-format-conversion-and-delivery.md)
+- Companion quality SOP: [`references/sop/office-quality-and-local-repair.md`](references/sop/office-quality-and-local-repair.md)
+- **Human-triggered improvement review:** only when a Skill author explicitly asks to review/feedback/extract Skill improvements from the current Agent context, read [`references/sop/skill-feedback-and-improvement.md`](references/sop/skill-feedback-and-improvement.md); never auto-trigger it during normal Office tasks.
 
-SOP rule: **the stages may be stable; the actual analysis, content structure, visual design, and operations must remain dynamic.**
+SOP rule: **stable work methods, dynamic task decisions, complete atomic capabilities.**
 
 ## Quality workflow
 
@@ -174,14 +228,10 @@ For layout-sensitive DOCX/PPTX/XLSX work:
 
 1. Save an edited copy.
 2. Re-inspect important structure and values.
-3. Convert to PDF with LibreOffice.
-4. Run machine assertions:
-   ```bash
-   office-run scripts/quality/check_pdf.py out.pdf \
-     --expect-text "结论,建议" --no-blank --min-chars 20
-   ```
-5. Render every page/slide to PNG.
-6. Visually inspect clipping, overflow, awkward page breaks, overlap, whitespace, distorted images, and unreadable tables.
+3. Convert to PDF with collision-safe `office_convert.py`, or use `quality/verify.py` for an existing DOCX/PPTX/PDF.
+4. For PPTX, use `pptx/audit.py` for structural bounds/overlap checks.
+5. Use `quality/render_audit.py` for rendered content-boundary checks.
+6. When layout is visually sensitive, render PNG and inspect clipping, awkward page breaks, whitespace, distorted images, and unreadable tables.
 7. Fix only the problematic source area where possible.
 8. Re-render until acceptable.
 

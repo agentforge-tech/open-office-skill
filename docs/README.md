@@ -1,29 +1,52 @@
 # docs
 
-`docs/` 用于维护 **open-office-skill 的版本演进与设计决策**。
+`docs/` 只维护 **open-office-skill 仓库级的设计、版本迭代、真实执行复盘与优化决策**。
+
+> **边界规则：迭代记录绝不放进 `skills/`。** `skills/open-office-skill/` 只保留 Agent 运行时真正需要的 Skill 能力、脚本、运行资源和场景 SOP。
 
 ## 目录约定
 
 ```text
 docs/
 ├── README.md
-├── design/        # 不随单版本消失的核心设计原则
-└── versions/      # 每个版本独立留存一份效果记录
+├── design/                 # 长期有效的核心设计原则
+├── versions/               # 0.1.0 / 0.1.1 历史版本说明（旧规则保留）
+└── iterations/             # 从 0.1.2 起的标准迭代目录
+    ├── README.md
+    ├── 0.1.2/
+    │   ├── retrospective.md
+    │   └── 0.1.2.md
+    └── 0.1.3/
+        ├── retrospective.md
+        └── 0.1.3.md
 ```
 
-## 版本文档规则
+## 从 0.1.2 起的迭代规则
 
-每次发布新版本都新增 `docs/versions/<version>.md`，历史文件不覆盖。每份版本记录至少包含：
+每一次版本改进必须新增一个独立目录：
 
-1. 优化背景 / 为什么要做；
-2. 本次能力变化；
-3. 对 Agent 工作方式的影响；
-4. 典型场景效果；
-5. 兼容性与边界；
-6. 验收结果；
-7. 下一步方向。
+```text
+docs/iterations/<next-version>/
+├── retrospective.md       # 真实任务执行复盘：发生了什么、证据是什么、人工反馈是什么
+└── <next-version>.md       # 基于复盘形成的优化判断、质疑、实现、验收与效果
+```
 
-当前版本：
+两份文件职责严格分离：
+
+- `retrospective.md` 记录**事实与证据**，尽量保留真实上下文，不替实现找理由；
+- `<version>.md` 记录**工程判断**，允许对复盘建议提出质疑、拒绝或降级，并说明为什么。
+
+版本递增遵循本项目约定：`0.1.1 → 0.1.2`，`0.1.9 → 0.2.0`。可使用：
+
+```bash
+python3 bin/start_iteration.py
+```
+
+该脚本只创建仓库级 `docs/iterations/` 文件，不修改 `skills/`。
+
+## 当前记录
 
 - [0.1.0](versions/0.1.0.md) — 开源基线
-- [0.1.1](versions/0.1.1.md) — 精细原子操作 + 真实场景 SOP
+- [0.1.1](versions/0.1.1.md) — 精细原子能力 + 真实场景 SOP
+- [0.1.2 迭代](iterations/0.1.2/0.1.2.md) — PPTX 原子创建增强、通用 XLSX 分析、质量审计、防覆盖与迭代治理
+- [0.1.3 迭代](iterations/0.1.3/0.1.3.md) — 真实办公场景覆盖、核心 SOP 路由组合与 README/SKILL.md 同步优化

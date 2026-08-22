@@ -1,6 +1,6 @@
 # 能力矩阵
 
-> 对应版本：`open-office-skill 0.1.1`
+> 对应版本：`open-office-skill 0.1.3`
 
 ## DOCX
 
@@ -18,6 +18,7 @@
 | --- | --- |
 | `create.py` | CSV/JSON 创建工作簿 |
 | `inspect.py` | Sheet、范围、公式检查 |
+| `analyze.py` | 通用列级画像：类型、空值、唯一性、分布、数值/日期统计、重复行与质量信号；不固化业务 KPI |
 | `edit.py` | 值/公式/范围/行列/样式/宽高/筛选/图表/Sheet 精细编辑 |
 | `format.py` | 报表化全局整理 |
 
@@ -25,15 +26,23 @@
 
 | 脚本 | 能力 |
 | --- | --- |
-| `create.py` | 创建基础演示稿 |
+| `create.py` | `textbox / rect / image / table / chart` 可组合原子创建；兼容旧 title+bullets |
 | `inspect.py` | Slide/Shape 结构与几何检查 |
 | `edit.py` | 文本、字体、位置尺寸、图片、文本框、形状精细编辑 |
 | `format.py` | 全局字体规范化 |
-| `audit.py` | 越界与重叠审计 |
+| `audit.py` | 越界、安全边距、文本密度与重度重叠审计 |
+
+> 0.1.2 不内置 `corporate/light` 等固定主题，也不内置固定 KPI 卡片模板。上层页面由基础原子结构和用户输入 style token 动态组合。
 
 ## PDF
 
 create / inspect / merge / split / stamp。
+
+## Conversion
+
+- `office_convert.py`：LibreOffice 保真转换；默认 `suffix-source` 防止同名结果静默覆盖；支持 `error/overwrite` 显式策略。
+- `pandoc_convert.py`：文本语义型格式转换。
+- `render_pdf.py`：PDF → PNG。
 
 ## Runtime & Quality
 
@@ -44,9 +53,15 @@ create / inspect / merge / split / stamp。
 - runtime probe
 - smoke test
 - ready cache
-- `check_pdf.py`
-- PDF → PNG render review
+- `check_pdf.py`：文本、页数、空白页等 PDF 断言
+- `render_audit.py`：真实渲染内容边界审计
+- `verify.py`：对现有 DOCX/PPTX/PDF 的通用交付验证；不负责内容生成
+- `common/layout.py`：启发式布局估算，最终以真实渲染为准
 
 ## Scenario SOPs
 
-Skill 内 `references/sop/` 提供真实办公场景 SOP，固定工作阶段和判断原则，不固定最终模板。
+Skill 内 `references/sop/` 提供真实办公场景 SOP，固定工作阶段和判断原则，不固定最终模板。0.1.2 新增泛化“数据分析结果 → 演示材料”SOP。
+
+## 0.1.3 场景 SOP 覆盖
+
+能力层保持 0.1.2 全量能力，并在其上补齐真实工作方法路由：数据分析、表格清洗、从材料创作文档、文档润色、从材料制作演示、演示重构、多源材料整合、格式转换，以及可复用的质量检查/局部返修辅助 SOP。复杂任务通过 SOP 组合使用完整原子能力，不新增固定文件链路 Workflow。
