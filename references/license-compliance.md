@@ -1,5 +1,7 @@
 # License 与开源合规说明
 
+> 当前仓库版本：2.1.0
+
 ## 1. 仓库许可证
 
 `open-office-skill` 仓库自身新增的代码与项目级文档以 **MIT License** 发布。

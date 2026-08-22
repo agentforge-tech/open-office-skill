@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """init_adaptive.py 核心逻辑单元测试（不依赖网络、不实际安装）。"""
-import sys
+import json
 import os
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -153,6 +155,148 @@ class TestInstallStrategy(unittest.TestCase):
             cmd = mrun.call_args[0][0]
             self.assertNotIn("--no-index", cmd)
             self.assertNotIn("--find-links", cmd)
+
+
+class TestLaunchers(unittest.TestCase):
+    """install_launchers：生成 office-python / office-run 便捷启动器。"""
+
+    def setUp(self):
+        self.tmp = Path("/tmp/__test_launchers__")
+        if self.tmp.exists():
+            import shutil
+            shutil.rmtree(self.tmp, ignore_errors=True)
+        self.orig_bin = ia.BIN_DIR
+        ia.BIN_DIR = self.tmp
+        self.orig_py = ia.PY_TARGET
+        ia.PY_TARGET = Path("/tmp/__test_runtime__")
+
+    def tearDown(self):
+        ia.BIN_DIR = self.orig_bin
+        ia.PY_TARGET = self.orig_py
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_creates_two_launchers(self):
+        with mock.patch("init.Path.chmod") as mchmod:
+            created = ia.install_launchers()
+        self.assertEqual(len(created), 2)
+        self.assertEqual(mchmod.call_count, 2, "两个启动器都应被 chmod 为可执行")
+        for name in ("office-python", "office-run"):
+            p = self.tmp / name
+            self.assertTrue(p.exists(), f"{name} 应被创建")
+            content = p.read_text(encoding="utf-8")
+            self.assertIn("PYTHONPATH=", content)
+            self.assertIn("exec", content)
+
+    def test_launcher_contains_runtime_path(self):
+        ia.install_launchers()
+        content = (self.tmp / "office-python").read_text(encoding="utf-8")
+        self.assertIn("/tmp/__test_runtime__", content)
+
+    def test_unwritable_dir_returns_empty(self):
+        """目录不可写时静默跳过，不抛异常。"""
+        with mock.patch("pathlib.Path.mkdir", side_effect=OSError("denied")):
+            created = ia.install_launchers()
+        self.assertEqual(created, [])
+
+
+class TestReportQuickStart(unittest.TestCase):
+    """write_report：报告应包含运行时路径与快捷命令指引。"""
+
+    def test_report_contains_runtime_and_launcher_dir(self):
+        report = {
+            "status": "READY",
+            "elapsed_seconds": 1.0,
+            "detected_arch": "arm64",
+            "install_mode": "none",
+            "network_install": False,
+            "system": {},
+            "python": [],
+            "system_missing": [],
+            "python_missing": [],
+            "python_runtime_mib": 0.0,
+            "python_runtime_delta_mib": 0.0,
+            "runtime_path": "/tmp/__rt__",
+            "launcher_dir": "/tmp/__bin__",
+            "launchers": [],
+            "wheels_exist": {"any": True, "amd64": True, "arm64": True},
+        }
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch("init.REPORT_DIR", Path(td)):
+                ia.write_report(report)
+                md = (Path(td) / "init.md").read_text(encoding="utf-8")
+                j = json.loads((Path(td) / "init.json").read_text(encoding="utf-8"))
+        self.assertIn("/tmp/__rt__", md)
+        self.assertIn("/tmp/__bin__", md)
+        self.assertIn("Quick start", md)
+        self.assertIn("office-python", md)
+        self.assertEqual(j["launcher_dir"], "/tmp/__bin__")
+
+
+class TestReadyCache(unittest.TestCase):
+    """ready 缓存：二次运行提速的失效与命中逻辑。"""
+
+    def setUp(self):
+        self.tmp = Path("/tmp/__test_ready_cache__")
+        if self.tmp.exists():
+            import shutil
+            shutil.rmtree(self.tmp, ignore_errors=True)
+        self.tmp.mkdir(parents=True)
+        self.orig_cache = ia.READY_CACHE
+        self.orig_target = ia.PY_TARGET
+        self.orig_req = ia.REQ_FILE
+        ia.READY_CACHE = self.tmp / ".ready.json"
+        ia.PY_TARGET = self.tmp / "python"
+        ia.PY_TARGET.mkdir(parents=True)
+        # 用假 requirements 文件保证哈希稳定可控
+        ia.REQ_FILE = self.tmp / "requirements.txt"
+        ia.REQ_FILE.write_text("docx==1.0.0\n", encoding="utf-8")
+
+    def tearDown(self):
+        ia.READY_CACHE = self.orig_cache
+        ia.PY_TARGET = self.orig_target
+        ia.REQ_FILE = self.orig_req
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_req_hash_stable(self):
+        h1 = ia.req_hash()
+        self.assertEqual(h1, ia.req_hash())  # 同一内容哈希稳定
+        # 内容变化则哈希变化
+        ia.REQ_FILE.write_text("docx==2.0.0\n", encoding="utf-8")
+        self.assertNotEqual(h1, ia.req_hash())
+
+    def test_no_cache_file_returns_none(self):
+        self.assertIsNone(ia.ready_cache_valid("arm64"))
+
+    def test_hash_mismatch_invalidates(self):
+        ia.write_ready_cache("arm64", [{"name": "docx", "ok": True}])
+        ia.REQ_FILE.write_text("docx==9.9.9\n", encoding="utf-8")  # 改 requirements
+        self.assertIsNone(ia.ready_cache_valid("arm64"))
+
+    def test_arch_mismatch_invalidates(self):
+        ia.write_ready_cache("arm64", [{"name": "docx", "ok": True}])
+        self.assertIsNone(ia.ready_cache_valid("amd64"))
+
+    def test_corrupted_cache_returns_none(self):
+        ia.READY_CACHE.write_text("{not-json", encoding="utf-8")
+        self.assertIsNone(ia.ready_cache_valid("arm64"))
+
+    def test_cache_with_failed_row_invalidates(self):
+        ia.write_ready_cache("arm64", [{"name": "docx", "ok": False}])
+        self.assertIsNone(ia.ready_cache_valid("arm64"))
+
+    def test_valid_cache_roundtrip(self):
+        rows = [{"name": "docx", "expected": "1.0.0", "actual": "1.0.0", "ok": True, "import_ok": True}]
+        ia.write_ready_cache("arm64", rows)
+        got = ia.ready_cache_valid("arm64")
+        self.assertEqual(got, rows)
+
+    def test_missing_runtime_dir_invalidates(self):
+        ia.write_ready_cache("arm64", [{"name": "docx", "ok": True}])
+        import shutil
+        shutil.rmtree(ia.PY_TARGET)  # runtime 目录被删
+        self.assertIsNone(ia.ready_cache_valid("arm64"))
 
 
 if __name__ == "__main__":
