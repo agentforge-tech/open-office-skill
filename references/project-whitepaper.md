@@ -1,6 +1,6 @@
 # open-office-skill 能力白皮书
 
-> 当前版本：0.1.3
+> 当前版本：0.1.4
 
 ## 1. 定位
 
@@ -42,3 +42,8 @@ inspect → atomic edit → inspect/audit → machine check → render → visua
 ## 7. 0.1.3 演进：真实工作方法覆盖
 
 0.1.3 将项目从“已有一组真实场景 SOP”进一步演进为“少量核心工作方法 + 组合路由”。README 直接描述现实办公任务覆盖；SKILL.md 按真实工作方法选择主 SOP；具体 SOP 从真实案例复盘中持续校准。Atomic Capability Layer 保持完整，SOP 数量收敛不等于能力收敛。
+
+
+## 8. 0.1.4 演进：Task Model 与统一执行协议
+
+0.1.4 不继续扩张固定场景数量，而是在既有真实场景 SOP 上增加稳定的任务分类和执行骨架：Generate/Edit/Analyze/Transform/Convert/Workflow + Understand/Inspect/Classify/Plan/Execute/Validate/Deliver。验证统一分为 Content/Data/Structure/Visual，跨文件 Workflow 使用 Shared Facts 约束一致性。

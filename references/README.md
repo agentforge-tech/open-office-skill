@@ -5,7 +5,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | [project-background.md](project-background.md) | 项目背景、定位与设计目标 |
-| [capabilities.md](capabilities.md) | 0.1.3 能力矩阵 |
+| [capabilities.md](capabilities.md) | 0.1.4 能力矩阵 |
 | [architecture-runtime.md](architecture-runtime.md) | Skill / runtime / atomic / quality 架构 |
 | [packaging-release.md](packaging-release.md) | 打包与发布规范 |
 | [license-compliance.md](license-compliance.md) | MIT 与第三方依赖边界 |

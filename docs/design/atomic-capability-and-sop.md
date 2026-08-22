@@ -63,3 +63,8 @@ inspect → plan → edit operations → verify → render → revise
 少量核心 SOP 应覆盖稳定的真实工作方法，复杂任务通过主 SOP + 辅助 SOP 组合。SOP 从真实案例中校准，但不保留案例的固定业务指标、章节、页数或配色。详见 [`scenario-sop-routing.md`](scenario-sop-routing.md)。
 
 SOP 收敛只减少 Agent 的路由复杂度，**不减少 Atomic Capability Layer 的操作覆盖**。
+
+
+## 7. 0.1.4：Task Model 是分类，不是能力替代
+
+0.1.4 引入 Generate/Edit/Analyze/Transform/Convert/Workflow 只用于识别任务性质和路由 Scenario SOP。Atomic Capability 仍然必须完整；SOP/Task Model 不能成为删减底层精细操作能力的理由。

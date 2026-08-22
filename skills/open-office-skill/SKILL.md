@@ -10,32 +10,80 @@ Use this Skill for Word, Excel, PowerPoint, PDF, and cross-format office work.
 
 ## Core positioning
 
-This Skill is **not a fixed template generator**. Treat it as an Office expert with three layers:
+This Skill is **not a fixed Office template generator**. It is a three-layer Office capability system:
 
-1. **Atomic capabilities** — complete, precise operations that can be composed dynamically.
-2. **Inspection & quality** — inspect, audit, machine assertions, render review and local repair.
-3. **Scenario SOPs** — a small set of real-world work methods that cover most Office tasks and tell the Agent how to observe, decide, operate, verify, and revise.
+1. **Scenario SOP Layer** — a small set of real-world work methods distilled from repeated cases;
+2. **Atomic Office Engine** — complete, precise, composable DOCX / XLSX / PPTX / PDF operations;
+3. **Validation & Repair Layer** — content/data/structure/visual checks plus precise local repair.
 
-The routing principle is:
+The human-facing idea is simple:
 
 ```text
-real task → choose 1 primary SOP → optionally add 0~2 companion SOPs → compose atomic capabilities → verify → local repair
+Understand → Structure → Operate → Validate → Deliver
+```
+
+The Agent-facing execution protocol is stricter:
+
+```text
+Understand → Inspect → Classify → Plan → Execute → Validate → Deliver
+```
+
+Read [`references/sop/office-unified-execution-protocol.md`](references/sop/office-unified-execution-protocol.md) when the task is complex or cross-format.
+
+## Task models
+
+Classify the task using one or more of:
+
+- `Generate` — create a new deliverable;
+- `Edit` — modify an existing file;
+- `Analyze` — derive evidence-backed findings from data/material;
+- `Transform` — understand and reorganize information into a new expression form;
+- `Convert` — fidelity-oriented format conversion;
+- `Workflow` — multi-file or multi-stage Office work.
+
+Task models are **routing labels, not fixed workflows**. Do not build six monolithic scripts around them.
+
+## Core execution principles
+
+1. **Read Before Write.** When an input file exists, inspect the relevant structure before editing or rebuilding it.
+2. **Minimal Change for Edit.** Default to `Inspect → Locate → Patch → Validate`; do not regenerate an entire file for a local request.
+3. **Evidence First for Analyze.** Keep `Data → Fact → Calculation → Insight → Recommendation` traceable; unsupported causes remain hypotheses.
+4. **Transform ≠ Convert.** Convert preserves; Transform understands, extracts, restructures and re-expresses.
+5. Preserve the original file unless the user explicitly asks to overwrite it.
+6. Prefer Skill atomic scripts over generating large ad-hoc `python-docx` / `openpyxl` / `python-pptx` programs.
+7. Use `create.py` when building from scratch; use `edit.py` for targeted changes; use `format.py` only for justified global normalization. `format.py` is **not** a repair engine for mixed Run formatting, merged/nested table corruption, section-orientation conflicts, or header/footer inconsistencies.
+8. Preserve formulas, relationships, metadata, and intentional branding unless the task requires changing them.
+9. Never claim pixel-perfect fidelity without rendering and inspecting layout-sensitive output.
+10. Do not execute embedded macros.
+
+## Validation contract
+
+A file being saved successfully does **not** mean the task succeeded. Validate the dimensions required by the task:
+
+- **Content** — text, facts, names, dates, conclusions;
+- **Data** — numbers, formulas, totals, units, chart sources, metric definitions;
+- **Structure** — document/sheet/slide/page structure and relationships;
+- **Visual** — rendered readability, overflow, overlap, clipping, page breaks, fonts and image distortion.
+
+Use `Execute → Validate → Local Repair → Validate → Deliver` until the required dimensions pass.
+
+## Workflow consistency
+
+For multi-file workflows, maintain shared facts across deliverables: entity, metric, value, unit, time range, calculation definition, source and conclusion. Do not independently re-summarize the same numbers for Word, PPT and PDF if that can cause drift.
+
+## Scenario routing rule
+
+```text
+real task
+  → classify task model(s)
+  → choose 1 primary scenario SOP
+  → optionally add the minimum companion SOPs
+  → compose atomic capabilities
+  → validate
+  → precise local repair
 ```
 
 Do not create a new workflow merely because file formats are combined differently. `XLSX → DOCX → PPTX` is normally a composition of existing SOPs, not a dedicated fixed workflow. A scenario SOP must not force fixed business metrics, chapter counts, colors, layouts, page counts, or business templates unless the user explicitly requests them.
-
-## Operating principles
-
-1. Preserve the original file unless the user explicitly asks to overwrite it.
-2. **Inspect before editing.** Understand structure, styles, tables, formulas, shapes, images, and constraints first.
-3. Prefer a **local precise edit** over recreating an entire document.
-4. Prefer Skill atomic scripts over generating large ad-hoc `python-docx` / `openpyxl` / `python-pptx` programs.
-5. Use `create.py` when building from scratch; use `edit.py` when changing an existing asset; use `format.py` only for justified global normalization.
-6. Preserve formulas, relationships, metadata, and intentional branding unless the task requires changing them.
-7. For layout-sensitive work, use the quality loop: structured edit → inspect/audit → PDF machine check → PNG render review → local revision.
-8. Never claim pixel-perfect fidelity without rendering and inspecting the output.
-9. Do not execute embedded macros.
-10. Keep temporary files under `/workspace/.agenthub-office/tmp` where practical.
 
 ## Agent Quick Start
 
@@ -84,12 +132,20 @@ Inspect first. If the document genuinely lacks a coherent style, use `format.py`
 ### DOCX
 
 - Create: `scripts/docx/create.py`
-- Inspect: `scripts/docx/inspect.py`
+- Inspect: `scripts/docx/inspect.py` (`--deep` for Run formatting, section/header/footer, table merge/grid/nesting and anomaly signals)
 - **Fine-grained edit: `scripts/docx/edit.py`**
 - Global formatting: `scripts/docx/format.py`
 - Text replacement: `scripts/docx/replace.py`
 
-`docx/edit.py` supports paragraph insertion/deletion/text, paragraph formatting, run typography, table cell edits/rows/merges, margins, pictures, headings, and page breaks.
+`docx/edit.py` supports paragraph insertion/deletion/text, paragraph formatting, Run typography/CJK fonts, table cell edits/rows/merges/fixed grid layout, section orientation/margins, header/footer text, live PAGE fields, first-line character indentation, pictures, headings, and page breaks.
+
+For a layout-sensitive or intentionally messy DOCX, start with:
+
+```bash
+office-run scripts/docx/inspect.py input.docx --deep
+```
+
+Choose **local edit** when defects are isolated. Rebuild only when structural pollution is systemic (for example mixed Run pollution + broken merged/nested tables + conflicting sections + inconsistent headers/footers together). Minimal Change means avoiding unnecessary change, not forbidding a justified rebuild.
 
 Example:
 
@@ -227,13 +283,26 @@ SOP rule: **stable work methods, dynamic task decisions, complete atomic capabil
 For layout-sensitive DOCX/PPTX/XLSX work:
 
 1. Save an edited copy.
-2. Re-inspect important structure and values.
+2. Re-inspect important structure and values. For complex DOCX repair, use `docx/inspect.py --deep`.
 3. Convert to PDF with collision-safe `office_convert.py`, or use `quality/verify.py` for an existing DOCX/PPTX/PDF.
-4. For PPTX, use `pptx/audit.py` for structural bounds/overlap checks.
-5. Use `quality/render_audit.py` for rendered content-boundary checks.
-6. When layout is visually sensitive, render PNG and inspect clipping, awkward page breaks, whitespace, distorted images, and unreadable tables.
-7. Fix only the problematic source area where possible.
-8. Re-render until acceptable.
+4. Run machine assertions. `check_pdf.py` uses whitespace-normalized expected-text matching and can optionally assert text safe margins with Poppler bbox data:
+
+```bash
+office-run scripts/quality/check_pdf.py output.pdf --expect-text "结论,第1页" --no-blank --bbox-margin 18
+```
+
+5. For PPTX, use `pptx/audit.py` for structural bounds/overlap checks.
+6. Use `quality/render_audit.py` for rendered content-boundary checks.
+7. When layout is visually sensitive, render PNG for visual review:
+
+```bash
+office-run scripts/quality/render_review.py output.docx .agenthub-office/review --dpi 144
+```
+
+8. Fix only the problematic source area where possible.
+9. Re-render and re-validate until acceptable.
+
+`--bbox-margin` is an optional text-boundary assertion, not a substitute for visual review; non-text objects still require structure/render inspection.
 
 ## Runtime cache
 

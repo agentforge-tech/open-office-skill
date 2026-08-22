@@ -1,8 +1,21 @@
 # SOP：Office 质量检查与局部返修
 
+> Role: **Validation companion**（Content / Data / Structure / Visual）
+
 ## 定位
 
 这是一个可与所有主 SOP 组合的**通用辅助 SOP**。它负责验证已有 DOCX / XLSX / PPTX / PDF 的结构、数据与真实渲染质量，不负责决定业务内容。
+
+## Validation Contract
+
+正式交付按任务需要覆盖四个维度：
+
+1. **Content**：内容、事实、关键文本、日期、名称和结论正确；
+2. **Data**：数字、公式、汇总、单位、图表数据源和业务口径正确；
+3. **Structure**：文件结构、Sheet/Section/Slide/Page 以及必要引用关系完整；
+4. **Visual**：真实渲染无溢出、重叠、乱码、异常分页、不可读表格或图片变形。
+
+文件成功保存或转换不等于任务成功。Validate 失败后应定位具体对象，局部 Repair，再重新 Validate。
 
 ## 步骤
 

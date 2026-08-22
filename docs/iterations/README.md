@@ -38,3 +38,19 @@
 ## SOP 类迭代补充原则
 
 当真实反馈涉及 SOP 时，`retrospective.md` 应保留具体案例证据；版本优化文件需要先判断是否能优化已有 SOP。只有出现无法由现有 SOP 组合覆盖的新工作方法时，才新增核心 SOP。SOP 数量收敛不得作为删除 Atomic Capability 的理由。
+
+## 0.1.4
+
+- `retrospective.md`: 市场调研第二章对 0.1.3 的方法论复盘。
+- `0.1.4.md`: Task Model / U-I-C-P-E-V-D / Validation / Shared Facts 的采纳、质疑与落地记录。
+
+
+## Tool / 脚本改动测试门槛
+
+任何进入 Skill 的 Tool / 脚本新增或修改都必须同时具备单元测试或针对性回归测试，并在版本 `<version>.md` 中记录“改动 Tool → 测试文件 → 实际结果”。仅 Smoke、人工执行成功或代码审查不能替代针对性测试；有未通过测试的 Tool 不得作为该版本完成项。
+
+
+## 0.1.5
+
+- `retrospective.md`: 真实“乱排版 DOCX 修复压力测试”的失败、临时补丁和沉淀建议原始记录。
+- `0.1.5.md`: 对复盘逐项采纳/质疑，并记录 DOCX deep inspect、原子能力、PDF Quality 修复和 Tool 测试门槛。

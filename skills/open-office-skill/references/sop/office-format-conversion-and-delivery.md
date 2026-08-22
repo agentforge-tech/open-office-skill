@@ -1,5 +1,7 @@
 # SOP：Office 格式转换与交付
 
+> Task Model: **Convert**
+
 ## 适用场景
 
 DOCX/PPTX/XLSX 与 PDF 之间的转换、PDF 合并拆分/水印/页码、多格式交付，以及交付文件的基础完整性验证。

@@ -1,37 +1,22 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-open-office-skill 自动质量断言工具（PDF/渲染产物）。
-
-将「渲染后人工看图」升级为机器可判定的断言，供 agent 在交付前快速验证：
-
-    office-run <此脚本路径> report.pdf \
-        --expect-pages 9 \
-        --expect-text "101,137,861,全部一致,24 类" \
-        --no-blank --min-chars 20
-
-检查项（全部为可选项，未指定则跳过）：
-  --expect-pages N    精确页数断言
-  --max-pages N       页数上限断言
-  --expect-text a,b   提取文本必须包含的关键词（逗号分隔；中文/英文均可）
-  --no-blank          不允许存在整页空白（无文本页）
-  --min-chars N       每页最少字符数（低于视为内容过少，防溢出/缺失）
-
-输出 JSON 结果；exit code 0 表示全部通过，1 表示存在失败项。
-"""
+"""Machine-check a PDF for content, page and optional text-boundary assertions."""
 from __future__ import annotations
 
 import argparse
 import json
+import re
+import shutil
+import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
-# 脚本自身目录隔离，避免遮蔽标准库模块
 _self_dir = str(Path(__file__).resolve().parent)
 sys.path = [p for p in sys.path if p not in ("", _self_dir)]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common.runtime import RUNTIME_PYTHON  # noqa: E402  (注入 runtime 路径)
+from common.runtime import RUNTIME_PYTHON  # noqa: E402,F401
 from pypdf import PdfReader  # noqa: E402
 
 
@@ -39,47 +24,107 @@ def blank_page(text: str) -> bool:
     return not text.strip()
 
 
+def normalize_text(text: str) -> str:
+    """Normalize extraction-only whitespace so PAGE fields/CJK spacing do not false-negative."""
+    return re.sub(r"\s+", "", text or "")
+
+
+def _parse_margins(raw: str | float | int) -> tuple[float, float, float, float]:
+    if isinstance(raw, (int, float)):
+        vals = [float(raw)]
+    else:
+        vals = [float(x.strip()) for x in str(raw).split(",") if x.strip()]
+    if len(vals) == 1:
+        return vals[0], vals[0], vals[0], vals[0]
+    if len(vals) == 2:
+        return vals[0], vals[1], vals[0], vals[1]
+    if len(vals) == 4:
+        return tuple(vals)  # top,right,bottom,left
+    raise ValueError("--bbox-margin expects 1, 2, or 4 comma-separated point values")
+
+
+def bbox_margin_check(pdf_path: str, margins_raw) -> dict:
+    """Use Poppler pdftotext -bbox to verify extracted text stays inside safe margins."""
+    exe = shutil.which("pdftotext")
+    if not exe:
+        return {"pass": False, "error": "pdftotext not found", "violations": []}
+    top, right, bottom, left = _parse_margins(margins_raw)
+    cp = subprocess.run([exe, "-bbox", "-enc", "UTF-8", str(pdf_path), "-"], text=True, capture_output=True)
+    if cp.returncode != 0:
+        return {"pass": False, "error": cp.stderr.strip() or "pdftotext -bbox failed", "violations": []}
+    try:
+        root = ET.fromstring(cp.stdout)
+    except ET.ParseError as exc:
+        return {"pass": False, "error": f"bbox xml parse failed: {exc}", "violations": []}
+
+    violations = []
+    page_summaries = []
+    pages = [el for el in root.iter() if el.tag.endswith("page")]
+    for page_no, page in enumerate(pages, 1):
+        width = float(page.attrib.get("width", 0)); height = float(page.attrib.get("height", 0))
+        words = [el for el in page.iter() if el.tag.endswith("word")]
+        if not words:
+            page_summaries.append({"page": page_no, "words": 0, "bounds": None})
+            continue
+        xs0 = [float(w.attrib["xMin"]) for w in words]; xs1 = [float(w.attrib["xMax"]) for w in words]
+        ys0 = [float(w.attrib["yMin"]) for w in words]; ys1 = [float(w.attrib["yMax"]) for w in words]
+        bounds = {"x_min": min(xs0), "y_min": min(ys0), "x_max": max(xs1), "y_max": max(ys1)}
+        page_summaries.append({"page": page_no, "words": len(words), "page_size": {"width": width, "height": height}, "bounds": bounds})
+        sides = []
+        if bounds["x_min"] < left: sides.append("left")
+        if bounds["y_min"] < top: sides.append("top")
+        if width and bounds["x_max"] > width - right: sides.append("right")
+        if height and bounds["y_max"] > height - bottom: sides.append("bottom")
+        if sides:
+            violations.append({"page": page_no, "sides": sides, "bounds": bounds, "page_size": {"width": width, "height": height}})
+    return {"pass": not violations, "margins_pt": {"top": top, "right": right, "bottom": bottom, "left": left}, "violations": violations, "pages": page_summaries}
+
+
 def run_checks(pdf_path: str, args) -> dict:
     reader = PdfReader(pdf_path)
     pages = len(reader.pages)
-    per_page = []
-    for i, page in enumerate(reader.pages, 1):
-        text = page.extract_text() or ""
-        per_page.append({"page": i, "chars": len(text.strip()), "blank": blank_page(text)})
+    page_texts = [(page.extract_text() or "") for page in reader.pages]
+    per_page = [{"page": i, "chars": len(text.strip()), "blank": blank_page(text)} for i, text in enumerate(page_texts, 1)]
 
     checks: dict = {}
     ok = True
 
-    if args.expect_pages is not None:
+    if getattr(args, "expect_pages", None) is not None:
         passed = pages == args.expect_pages
         ok &= passed
         checks["pages"] = {"pass": passed, "expected": args.expect_pages, "actual": pages}
 
-    if args.max_pages is not None:
+    if getattr(args, "max_pages", None) is not None:
         passed = pages <= args.max_pages
         ok &= passed
         checks["max_pages"] = {"pass": passed, "max": args.max_pages, "actual": pages}
 
-    if args.expect_text:
+    if getattr(args, "expect_text", None):
         expected = [k.strip() for k in args.expect_text.split(",") if k.strip()]
-        full = "\n".join(_page_text(reader, p["page"]) for p in per_page)
-        missing = [k for k in expected if k not in full]
-        found = [k for k in expected if k in full]
+        full = "\n".join(page_texts)
+        full_norm = normalize_text(full)
+        missing = [k for k in expected if normalize_text(k) not in full_norm]
+        found = [k for k in expected if normalize_text(k) in full_norm]
         passed = not missing
         ok &= passed
-        checks["text_presence"] = {"pass": passed, "found": found, "missing": missing}
+        checks["text_presence"] = {"pass": passed, "found": found, "missing": missing, "matching": "whitespace-normalized"}
 
-    if args.no_blank:
+    if getattr(args, "no_blank", False):
         blanks = [p["page"] for p in per_page if p["blank"]]
         passed = not blanks
         ok &= passed
         checks["blank_pages"] = {"pass": passed, "blank_pages": blanks}
 
-    if args.min_chars is not None:
+    if getattr(args, "min_chars", None) is not None:
         low = [p["page"] for p in per_page if p["chars"] < args.min_chars]
         passed = not low
         ok &= passed
         checks["min_chars"] = {"pass": passed, "min": args.min_chars, "low_pages": low}
+
+    if getattr(args, "bbox_margin", None) is not None:
+        result = bbox_margin_check(pdf_path, args.bbox_margin)
+        ok &= result["pass"]
+        checks["bbox_margin"] = result
 
     return {"ok": bool(ok), "pages": pages, "checks": checks, "detail": per_page}
 
@@ -89,13 +134,14 @@ def _page_text(reader: PdfReader, page_no: int) -> str:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="Machine-check a PDF for quality assertions.")
+    p = argparse.ArgumentParser(description="Machine-check a PDF for content/data delivery assertions.")
     p.add_argument("input", help="PDF file to check")
     p.add_argument("--expect-pages", type=int, default=None)
     p.add_argument("--max-pages", type=int, default=None)
-    p.add_argument("--expect-text", default=None, help="comma-separated keywords that must appear")
-    p.add_argument("--no-blank", action="store_true", help="fail if any page has no text")
-    p.add_argument("--min-chars", type=int, default=None, help="minimum chars per page")
+    p.add_argument("--expect-text", default=None, help="comma-separated keywords; matching ignores extraction whitespace")
+    p.add_argument("--no-blank", action="store_true", help="fail if any page has no extractable text")
+    p.add_argument("--min-chars", type=int, default=None, help="minimum extracted chars per page")
+    p.add_argument("--bbox-margin", default=None, help="text safe margins in PDF points: N, vertical,horizontal, or top,right,bottom,left")
     args = p.parse_args()
 
     result = run_checks(args.input, args)

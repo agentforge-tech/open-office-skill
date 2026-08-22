@@ -1,6 +1,6 @@
 # open-office-skill
 
-> Version: **0.1.3** · License: MIT
+> Version: **0.1.5** · License: MIT
 
 A fine-grained Office automation Skill for AI Agents and Sandbox environments.
 
@@ -13,6 +13,24 @@ This is **not** a fixed Office template generator. It combines:
 3. **Inspection & quality** — structural checks, PDF assertions, render audit and local repair.
 
 Scenario SOPs guide the Agent's work method; they do not replace or reduce the atomic capability layer.
+
+## Unified methodology
+
+Human-facing model:
+
+```text
+Understand → Structure → Operate → Validate → Deliver
+```
+
+Agent execution protocol:
+
+```text
+Understand → Inspect → Classify → Plan → Execute → Validate → Deliver
+```
+
+Classify work with `Generate / Edit / Analyze / Transform / Convert / Workflow`, then route to the smallest useful set of scenario SOPs. Core rules: **Read Before Write**, **Minimal Change**, **Evidence First**, and **Transform ≠ Convert**.
+
+Formal delivery uses a shared validation contract: **Content / Data / Structure / Visual**. Cross-file workflows should maintain shared facts so metrics and conclusions remain consistent between XLSX, DOCX, PPTX and PDF outputs.
 
 ## Quick Start
 
@@ -41,8 +59,8 @@ See [`references/sop/README.md`](references/sop/README.md).
 
 ### DOCX
 - `scripts/docx/create.py`
-- `scripts/docx/inspect.py`
-- `scripts/docx/edit.py`
+- `scripts/docx/inspect.py` — use `--deep` for run/section/header-footer/table-layout diagnosis
+- `scripts/docx/edit.py` — includes fixed table grid layout, CJK font mapping, sections, header/footer and PAGE fields
 - `scripts/docx/format.py`
 - `scripts/docx/replace.py`
 
@@ -63,7 +81,7 @@ See [`references/sop/README.md`](references/sop/README.md).
 ### PDF / Conversion / Quality
 - `scripts/pdf/*`
 - `scripts/convert/*`
-- `scripts/quality/check_pdf.py`
+- `scripts/quality/check_pdf.py` — whitespace-normalized text checks + optional bbox margin assertions
 - `scripts/quality/render_review.py`
 - `scripts/quality/render_audit.py`
 - `scripts/quality/verify.py`
@@ -97,3 +115,7 @@ Python dependencies are installed offline-first from bundled wheels. `office-pyt
 ## License
 
 Skill source is MIT. Bundled third-party wheels keep their upstream licenses; see `THIRD_PARTY_NOTICES.md`.
+
+## 0.1.5 focus
+
+0.1.5 is a real-failure-driven DOCX reliability release. It adds deep inspection before repair, reusable OOXML-safe DOCX primitives (table grid widths, CJK fonts, sections, headers/footers and live page fields), and stronger PDF assertions. It does not add a fixed document-repair template.

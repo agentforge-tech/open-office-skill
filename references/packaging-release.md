@@ -1,6 +1,6 @@
 # 打包与发布
 
-> 当前版本：0.1.3
+> 当前版本：0.1.4
 
 ## 打包 Skill
 
@@ -26,8 +26,8 @@ python3 bin/package_skills.py --force
 当前版本建议使用：
 
 ```bash
-git tag v0.1.3
-git push origin v0.1.3
+git tag v0.1.4
+git push origin v0.1.4
 ```
 
 ## 下一版本迭代初始化

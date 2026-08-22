@@ -35,14 +35,14 @@ def scaffold(version: str, force: bool = False) -> Path:
         retrospective.write_text(
             f"# open-office-skill {version} 迭代复盘\n\n"
             "> 基于真实 Agent 任务执行上下文记录问题、证据与反馈。\n\n"
-            "## 一、真实任务与目标\n\n## 二、实际执行链路\n\n## 三、问题与证据\n\n## 四、映射现有核心 SOP\n\n## 五、人为反馈\n\n",
+            "## 一、真实任务与目标\n\n## 二、Task Model 与实际执行链路\n\n## 三、Failure Stage 与问题证据\n\n## 四、映射现有核心 SOP\n\n## 五、人为反馈\n\n",
             encoding="utf-8",
         )
     if force or not version_doc.exists():
         version_doc.write_text(
             f"# open-office-skill {version} 优化与落地记录\n\n"
             "> 以 README 核心理念为判断准则：优先沉淀可组合原子能力、真实场景 SOP 与可验证质量能力，拒绝把单次任务固化为固定模板。\n\n"
-            "## 一、版本目标\n\n## 二、复盘结论审查\n\n## 三、现有 SOP 映射与是否需要新增工作方法\n\n## 四、本次采纳的优化\n\n## 五、本次明确不采纳 / 继续观察\n\n## 六、能力完整性检查\n\n## 七、代码与文档改动\n\n## 八、验收结果\n\n## 九、下一步观察项\n\n",
+            "## 一、版本目标\n\n## 二、复盘结论审查（含质疑）\n\n## 三、Task Model / Failure Stage 与现有 SOP 映射\n\n## 四、本次采纳的优化\n\n## 五、本次明确不采纳 / 继续观察\n\n## 六、能力完整性检查\n\n## 七、代码与文档改动\n\n## 八、验收结果\n\n## 九、下一步观察项\n\n",
             encoding="utf-8",
         )
     return target

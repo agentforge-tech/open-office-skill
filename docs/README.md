@@ -9,6 +9,7 @@
 ```text
 docs/
 ├── README.md
+├── research/               # 市场/方法研究原始资料（仓库级）
 ├── design/                 # 长期有效的核心设计原则
 ├── versions/               # 0.1.0 / 0.1.1 历史版本说明（旧规则保留）
 └── iterations/             # 从 0.1.2 起的标准迭代目录
@@ -16,9 +17,12 @@ docs/
     ├── 0.1.2/
     │   ├── retrospective.md
     │   └── 0.1.2.md
-    └── 0.1.3/
+    ├── 0.1.3/
+    │   ├── retrospective.md
+    │   └── 0.1.3.md
+    └── 0.1.4/
         ├── retrospective.md
-        └── 0.1.3.md
+        └── 0.1.4.md
 ```
 
 ## 从 0.1.2 起的迭代规则
@@ -50,3 +54,9 @@ python3 bin/start_iteration.py
 - [0.1.1](versions/0.1.1.md) — 精细原子能力 + 真实场景 SOP
 - [0.1.2 迭代](iterations/0.1.2/0.1.2.md) — PPTX 原子创建增强、通用 XLSX 分析、质量审计、防覆盖与迭代治理
 - [0.1.3 迭代](iterations/0.1.3/0.1.3.md) — 真实办公场景覆盖、核心 SOP 路由组合与 README/SKILL.md 同步优化
+
+- [0.1.4 迭代](iterations/0.1.4/0.1.4.md) — Task Model、U-I-C-P-E-V-D、四级质量契约与跨文件一致性方法论
+- [Office 市场场景与 SOP 调研](research/office-market-scenarios-and-sop-research-2026-08-22.md) — 0.1.4 的市场研究依据
+
+- 最新版本摘要：[`versions/0.1.5.md`](versions/0.1.5.md)
+- 最新迭代证据：[`iterations/0.1.5/`](iterations/0.1.5/)

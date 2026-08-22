@@ -1,8 +1,14 @@
 # SOP：从材料或分析结果制作演示材料
 
+> Task Model: **Transform + Generate**
+
 ## 适用场景
 
 将数据分析、DOCX/PDF 报告、会议材料、方案、笔记或结构化事实转化为适合演示的 PPTX。它不是固定“报告转 PPT”模板。
+
+## Transform ≠ Convert
+
+从 Word / PDF / Excel / 分析结果制作 PPT 属于 Transform，不是简单 Convert。必须先理解受众与核心结论，再提炼、重组为故事线和视觉结构；禁止把源文档标题机械映射为幻灯片页面。
 
 ## 步骤
 

@@ -1,6 +1,6 @@
 # 架构与 Runtime
 
-> 当前版本：0.1.3
+> 当前版本：0.1.4
 
 ```text
 User Office Asset
@@ -38,3 +38,8 @@ Python 依赖使用 bundled wheels 离线优先安装到用户级 runtime；amd6
 ## 0.1.3 场景路由变化
 
 0.1.3 不修改 Atomic Capability / Runtime 架构，而是在其上明确 Scenario SOP Router：Agent 先识别真实工作方法，选择一个主 SOP，并仅在任务跨越不同工作方法时增加少量辅助 SOP。SOP 收敛只影响决策和上下文加载，不削减 DOCX/XLSX/PPTX/PDF 底层能力。
+
+
+## 0.1.4 方法论路由
+
+Atomic Capability / Runtime 架构继续保持不变。0.1.4 在 Scenario SOP Router 上增加 Task Model 分类和 U-I-C-P-E-V-D 协议，并通过四级 Validation Contract 与 Workflow Shared Facts 约束跨格式交付质量；不引入重型 Office Orchestrator。

@@ -1,8 +1,14 @@
 # SOP：多源材料整合
 
+> Task Model: **Workflow**（按需组合 Analyze / Transform / Generate）
+
 ## 适用场景
 
 用户提供多个 Excel / DOCX / PPTX / PDF / 图片或文本材料，需要整理、去重、对齐口径，并输出一份统一的报告、演示或交付包。
+
+## Shared Facts
+
+跨文件整合时应维护统一事实层：关键实体、指标、数值、单位、时间范围、计算口径、来源和结论。不同 Word/PPT/PDF/XLSX 产物应从同一事实层派生，避免重复总结造成数值或结论漂移。
 
 ## 步骤
 

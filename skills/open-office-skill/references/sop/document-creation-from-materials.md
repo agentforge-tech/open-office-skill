@@ -1,5 +1,7 @@
 # SOP：从材料创作文档
 
+> Task Model: **Generate**
+
 ## 适用场景
 
 根据笔记、Excel、PDF、网页摘录、已有 Word 或结构化数据，形成新的 DOCX 报告、方案、总结、说明文档、会议纪要等。

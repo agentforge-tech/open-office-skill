@@ -11,6 +11,7 @@ import argparse, json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.runtime import RUNTIME_PYTHON
+from common.docx_utils import set_fonts
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Cm, Pt
@@ -22,7 +23,7 @@ a=p.parse_args(); spec=json.loads(Path(a.spec).read_text(encoding="utf-8"))
 doc=Document(); sec=doc.sections[0]
 sec.top_margin=Cm(spec.get("margin_cm",2.2)); sec.bottom_margin=Cm(spec.get("margin_cm",2.2)); sec.left_margin=Cm(spec.get("margin_cm",2.4)); sec.right_margin=Cm(spec.get("margin_cm",2.4))
 styles=doc.styles
-styles["Normal"].font.name=spec.get("body_font","Noto Sans CJK SC"); styles["Normal"].font.size=Pt(spec.get("body_size",10.5))
+set_fonts(styles["Normal"], ascii_font=spec.get("latin_font", spec.get("body_font","Noto Sans CJK SC")), hansi_font=spec.get("latin_font", spec.get("body_font","Noto Sans CJK SC")), east_asia_font=spec.get("east_asia_font", spec.get("body_font","Noto Sans CJK SC")), size_pt=spec.get("body_size",10.5))
 for item in spec.get("content",[]):
     typ=item.get("type","paragraph")
     if typ=="heading":

@@ -1,8 +1,66 @@
 # Changelog
 
+[中文](CHANGELOG.zh-CN.md) | [English](CHANGELOG.md)
+
 All notable changes to `open-office-skill` are recorded here.
 
 From `0.1.2`, detailed iteration evidence and engineering decisions are stored under `docs/iterations/<version>/`. Iteration records are repository-level artifacts and are never stored inside `skills/`.
+
+## 0.1.5 - 2026-08-22
+
+### Added
+
+- Added `docx/inspect.py --deep` for Run-level formatting, sections, headers/footers, merge/grid/nesting and anomaly signals.
+- Added reusable DOCX primitives for fixed table layout, CJK font mapping, section control, header/footer text, live PAGE fields and character-unit first-line indentation.
+- Added optional `--bbox-margin` text-boundary assertions to `quality/check_pdf.py`.
+- Added `test/test_v015.py` with targeted regression tests for every Tool changed in this release.
+- Added complete `docs/versions/0.1.2` through `0.1.5` summaries and the 0.1.5 iteration record.
+
+### Changed
+
+- `check_pdf.py` expected-text matching now normalizes extraction whitespace to reduce PAGE-field/CJK spacing false negatives.
+- `docx/edit.py add_table` writes data before merge operations and can apply fixed widths after merging.
+- Document repair SOP now distinguishes precise local editing from justified systemic rebuild.
+- `SKILL.md` documents the boundary of `format.py` and provides deep-inspect / PDF quality command examples.
+- Repository iteration policy now requires targeted passing tests for every changed Tool.
+- Updated project and Skill versions to 0.1.5.
+
+### Deliberately not added
+
+- No fixed messy-document repair template.
+- No dedicated TOC page-number backfill Tool yet; it remains an SOP observation item pending repeated evidence.
+
+Detailed iteration: [`docs/iterations/0.1.5/0.1.5.md`](docs/iterations/0.1.5/0.1.5.md).
+
+## 0.1.4 - 2026-08-22
+
+### Added
+
+- Added the unified Office execution protocol: `Understand → Inspect → Classify → Plan → Execute → Validate → Deliver`.
+- Added six composable Task Models: `Generate / Edit / Analyze / Transform / Convert / Workflow` as routing labels, not fixed workflows.
+- Added `references/sop/office-unified-execution-protocol.md` to the runtime Skill.
+- Added a four-dimensional validation contract: Content / Data / Structure / Visual.
+- Added Workflow Shared Facts guidance for cross-file metric, source, time-range and conclusion consistency.
+- Added `docs/design/office-task-model-and-execution-protocol.md`.
+- Archived the complete market research report under `docs/research/office-market-scenarios-and-sop-research-2026-08-22.md`.
+- Added `docs/iterations/0.1.4/retrospective.md` and `docs/iterations/0.1.4/0.1.4.md`.
+- Added bilingual root documentation: `README.md` (Chinese), `README.en.md` (English), `CHANGELOG.md` (English), `CHANGELOG.zh-CN.md` (Chinese).
+
+### Changed
+
+- Promoted Read Before Write, Minimal Change, Evidence First and Transform ≠ Convert to core execution principles.
+- Added Task Model labels to scenario SOPs without replacing them with generic monolithic workflows.
+- Updated the quality SOP around the Content/Data/Structure/Visual validation contract.
+- Updated Workflow SOP guidance to maintain Shared Facts between XLSX/DOCX/PPTX/PDF deliverables.
+- Updated Skill Feedback SOP to classify Task Model and Failure Stage before proposing improvements.
+- Updated project and Skill versions to 0.1.4.
+
+### Capability preservation
+
+- No 0.1.3 Office Engine script was removed. This release changes the reasoning/routing/validation methodology while preserving the existing DOCX/XLSX/PPTX/PDF/conversion/runtime/quality engine.
+- No heavy Office Orchestrator was introduced; `SKILL.md + Scenario SOP routing` remains the lightweight orchestration layer.
+
+Detailed iteration: [`docs/iterations/0.1.4/0.1.4.md`](docs/iterations/0.1.4/0.1.4.md).
 
 ## 0.1.3 - 2026-08-22
 

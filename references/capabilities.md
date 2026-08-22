@@ -1,6 +1,6 @@
 # 能力矩阵
 
-> 对应版本：`open-office-skill 0.1.3`
+> 对应版本：`open-office-skill 0.1.4`
 
 ## DOCX
 
@@ -65,3 +65,24 @@ Skill 内 `references/sop/` 提供真实办公场景 SOP，固定工作阶段和
 ## 0.1.3 场景 SOP 覆盖
 
 能力层保持 0.1.2 全量能力，并在其上补齐真实工作方法路由：数据分析、表格清洗、从材料创作文档、文档润色、从材料制作演示、演示重构、多源材料整合、格式转换，以及可复用的质量检查/局部返修辅助 SOP。复杂任务通过 SOP 组合使用完整原子能力，不新增固定文件链路 Workflow。
+
+
+## 0.1.4 方法论能力
+
+- Task Model routing: Generate / Edit / Analyze / Transform / Convert / Workflow；
+- Agent protocol: Understand / Inspect / Classify / Plan / Execute / Validate / Deliver；
+- Edit contract: Read Before Write + Minimal Change；
+- Analyze contract: Evidence First；
+- Transform contract: Transform ≠ Convert；
+- Validation contract: Content / Data / Structure / Visual；
+- Workflow consistency: Shared Facts。
+
+这些属于方法论/路由能力，不替代也不减少上面的 DOCX/XLSX/PPTX/PDF Engine。
+
+
+## 0.1.5 DOCX 深度检查与修复能力
+
+- `docx/inspect.py --deep`：Run 字体/字号/颜色/粗斜体、负缩进信号、Section 方向/页边距/页眉页脚、表格 tblGrid/gridSpan/vMerge/嵌套表。
+- `docx/edit.py`：`set_table_layout`、`set_fonts`、`set_section`、`set_header_text`、`set_footer_text`、`add_page_field`、`first_line_chars`；`add_table` 支持先写数据再 merge，减少合并索引错误。
+- `check_pdf.py`：expected text 空白归一化，降低 Word PAGE 字段/CJK 提取产生空格导致的误报；`--bbox-margin` 可选检查文本边界。
+- `format.py` 明确只用于合理的全局归一化，不承担复杂结构修复。

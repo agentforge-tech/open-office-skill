@@ -1,216 +1,194 @@
 # open-office-skill
 
-> 面向 AI Agent / Sandbox 的开源 Office 精细操作 Skill。当前版本：**0.1.3**。
+> 面向 AI Agent / Sandbox 的开源 Office 精细操作 Skill。当前版本：**0.1.5**。
+
+[中文](README.md) | [English](README.en.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.1.3-blue.svg)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.1.5-blue.svg)](VERSION)
 [![Skill](https://img.shields.io/badge/Skill-open--office--skill-blue.svg)](skills/open-office-skill/)
 
 ## 一、项目背景
 
-随着 AI Agent、Coding Agent 与企业级 Sandbox 场景逐步落地，Agent 已经不再只处理纯文本，而需要像真实办公人员一样完成 Word、Excel、PowerPoint、PDF 的读取、创建、修改、分析、排版、转换与交付验收。
+AI Agent 正在从“生成文字”走向真实办公执行：理解已有 Word / Excel / PowerPoint / PDF，做局部修改、数据分析、跨格式重构、正式交付和质量验收。
 
-传统方案通常有两个极端：
-
-- 只有“生成一个文档”的粗粒度脚本，无法对现有文件做局部精细修改；
-- 把办公场景固化成固定模板或固定 Workflow，短期看起来高效，但数据、受众、材料和交付要求变化后就失去灵活性。
-
-`open-office-skill` 因此不定位为 Office 模板生成器，而是希望让 Agent 真正获得**完整、可组合、可判断、可验证**的办公能力。
+传统方案通常要么只有粗粒度“生成文件”，要么把业务场景写死成模板/固定 Workflow。`open-office-skill` 希望让 Agent 像熟练办公人员一样工作：**先理解任务和材料，再选择正确工作方法，组合精细 Office 能力，并对最终交付负责。**
 
 ## 二、核心设计理念
 
-> **完整精细的 Office 原子能力 + 少量覆盖真实办公工作的场景 SOP + 可验证的质量闭环。**
+> **完整精细的 Office 原子能力 + 少量从真实案例抽取的场景 SOP + 可验证的质量闭环。**
 
-### 1. 原子能力要足够细，而且不能因为 SOP 收敛而缺失
+项目不是 Office 模板生成器。
 
-Agent 应能精确操作段落、Run、表格、单元格、公式、行列、Sheet、Shape、图片、位置、尺寸、图表、PDF 页面等具体对象，并根据任务动态组合，而不是每次现场写大段 `python-docx / openpyxl / python-pptx`。
+- **Atomic Capability 不缺失**：段落、Run、表格、单元格、公式、Sheet、Shape、图片、位置尺寸、图表、PDF 页面等应可精细操作；
+- **SOP 来自真实案例**：沉淀真实工作步骤，去掉行业、指标、固定章节、固定配色和企业模板；
+- **少量 SOP 覆盖大量场景**：优先 `1 个主 SOP + 最少辅助 SOP + 原子能力`，而不是按业务名称不断新增 Workflow；
+- **局部修改优先**：发现单点问题优先定位并 Patch，不默认整份重建；
+- **质量是独立阶段**：文件保存成功不代表任务成功；
+- **真实任务驱动演进**：通过人为触发的 Skill Feedback SOP 从 Agent 上下文提取下一版本改进点。
 
-**SOP 是能力的路由和工作经验，不是能力的替代。** 即使少量 SOP 已经覆盖大多数真实场景，底层 DOCX / XLSX / PPTX / PDF 原子能力仍应持续保持完整并按真实案例补齐。
+## 三、统一方法论
 
-### 2. SOP 来自真实案例，但沉淀的是“工作方法”
-
-核心 SOP 应优先从真实任务中复盘得到：
+### 面向人的五步模型
 
 ```text
-真实案例执行
+Understand → Structure → Operate → Validate → Deliver
+```
+
+也就是：理解目标与材料 → 组织合适结构 → 执行 Office 操作 → 验证质量 → 输出可直接使用的交付物。
+
+### 面向 Agent 的七步执行协议
+
+```text
+Understand
   ↓
-还原最有效的工作步骤与失败点
+Inspect
   ↓
-去掉业务指标 / 行业 / 固定章节 / 固定配色等案例特征
+Classify
   ↓
-沉淀为可泛化的最优场景 SOP
+Plan
+  ↓
+Execute
+  ↓
+Validate
+  ↓
+Deliver
 ```
 
-SOP 固定的是：
+即 **U-I-C-P-E-V-D**。
 
-```text
-观察 → 判断 → 操作 → 验证 → 局部返修
-```
+### 六类 Task Model
 
-SOP **不固定**业务指标、章节数、PPT 页数、配色、图表、组件或企业模板。具体内容结构和视觉设计仍由 Agent 根据用户目标、输入材料、受众和交付要求动态决定。
-
-### 3. 少量核心 SOP 应覆盖大多数真实办公工作
-
-真实办公需求名称很多，但底层工作方法高度重复。项目不追求几十个 SOP，而是优先通过：
-
-```text
-1 个主 SOP + 0~2 个辅助 SOP + 完整原子能力
-```
-
-覆盖复合任务。
-
-例如“分析 Excel → Word 报告 → PPT 汇报”并不是一个需要写死的新 Workflow，而是：
-
-```text
-数据分析与报告
-  + 从材料创作文档
-  + 从材料制作演示
-  + 质量检查与局部返修
-```
-
-### 4. 优先局部修改，不默认整份重建
-
-发现某个段落、表格、单元格、Shape 或页面有问题时，应优先定位并精确修改问题位置；只有结构本身不适合继续维护时才重建。
-
-### 5. 真实渲染是质量闭环的一部分
-
-结构合法不等于最终视觉正确。正式交付和布局敏感任务应进入：
-
-```text
-结构检查 → 数据/文本断言 → PDF/真实渲染审计 → 必要时视觉复核 → 局部返修
-```
-
-### 6. Skill 演进必须来源于真实任务
-
-Skill 制作者可以人为触发反馈复盘 SOP，从当前 Agent 上下文中提取值得沉淀的改进点。复盘首先判断是：Atomic Capability、Scenario SOP、Quality、Runtime/Harness 还是 Documentation，并以 README 核心理念重新审查，而不是“遇到问题就加模板/脚本”。
-
-## 三、真实办公场景覆盖
-
-README 首先按**用户真实要完成的工作**描述覆盖范围，而不是只列文件格式。
-
-| 真实办公场景 | 核心 SOP | 典型能力组合 |
+| Task Model | 本质 | 典型任务 |
 |---|---|---|
-| 分析 Excel / 经营分析 / 数据质量分析 / 统计洞察 | 数据分析与报告 | inspect + analyze + 自定义统计 + XLSX/DOCX/PPTX 输出 |
-| Excel 清洗、去重、字段规范、公式修复、报表整理 | 表格清洗与整理 | inspect + analyze + xlsx/edit + format + verify |
-| 根据 Excel/PDF/笔记/资料写 Word 报告、方案、总结 | 从材料创作文档 | 多源理解 + docx/create + docx/edit + quality |
-| 修改已有 Word、润色、排版、调整表格/图片/分页 | 文档审阅与润色 | docx/inspect + edit + format/replace + render verify |
-| 根据分析/Word/PDF/笔记制作汇报 PPT | 从材料制作演示 | 内容提炼 + pptx primitives + edit + audit + render |
-| 优化已有 PPT、重构叙事、修改某页、统一视觉 | 演示重构与美化 | pptx/inspect + edit + audit + local repair |
-| 多份 Excel/Word/PDF/PPT/图片整合成一份报告或汇报 | 多源材料整合 | 多格式 inspect + 语义对齐 + 文档/演示创作 SOP |
-| Word/PPT/Excel 转 PDF、PDF 合并拆分、水印、页码 | 格式转换与交付 | LibreOffice/Pandoc + PDF tools + collision-safe output |
-| 检查现有 Office 文件是否可正式交付并精确返修 | 质量检查与局部返修 | inspect + audit + check_pdf + render_audit + edit |
+| Generate | 从无到有 | 报告、方案、预算表、PPT |
+| Edit | 修改已有文件 | 排版修复、公式修复、单页重做 |
+| Analyze | 从材料获取结论 | 销售分析、质量分析、文档理解 |
+| Transform | 重构表达形式 | Word→PPT、Excel→管理汇报 |
+| Convert | 格式转换 | Word→PDF、PDF→图片 |
+| Workflow | 多文件连续处理 | Excel→分析→PPT→PDF |
 
-这些场景由少量核心 SOP 覆盖；复杂任务通过 SOP 组合，而不是不断增加固定模板。
+Task Model 是**分类和路由语言**，不是六个固定模板或六个大脚本，可以组合。
 
-## 四、项目能力架构
+## 四、四条核心执行原则
+
+### Read Before Write
+
+有已有文件时默认先 Inspect，理解现有结构、内容和约束后再修改。
+
+### Minimal Change
+
+Edit 默认执行：
 
 ```text
-真实 Office 任务
+Inspect → Locate → Patch → Validate
+```
+
+用户只要求修改一处，就不无理由改变其他内容。
+
+### Evidence First
+
+Analyze 默认遵循：
+
+```text
+Data → Fact → Calculation → Insight → Recommendation
+```
+
+无法被数据和材料支持的原因只能作为假设。
+
+### Transform ≠ Convert
+
+`Word → PDF` 的重点是保真；`Word → PPT` 的重点是理解、提炼、重组与新的视觉表达，不能机械复制源文档结构。
+
+## 五、真实办公场景覆盖
+
+市场上大量 Office 任务名称不同，但工作模式高度重复。项目按真实工作方法覆盖场景，而不是按文件 API 数量宣传。
+
+| 真实办公场景 | 主 Task Model | 核心 SOP / 能力组合 |
+|---|---|---|
+| Excel 经营/销售/质量/统计分析并形成洞察 | Analyze | 数据分析 SOP + XLSX inspect/analyze + 按需报告/演示 |
+| Excel 清洗、去重、公式修复、报表整理 | Edit + Analyze | 表格清洗 SOP + xlsx/edit/format + validation |
+| 根据材料写报告、方案、总结、会议纪要 | Generate | 从材料创作文档 SOP + DOCX 原子能力 |
+| 修改已有 Word、局部润色和排版 | Edit | 文档审阅 SOP + docx/inspect/edit + Minimal Change |
+| 从 Word/PDF/Excel/分析结果制作 PPT | Transform + Generate | 演示制作 SOP + PPTX primitives + audit/render |
+| 优化已有 PPT、单页重构、统一视觉 | Edit | 演示重构 SOP + pptx/inspect/edit/audit |
+| 多份 Office/PDF/图片整合成统一交付物 | Workflow | 多源整合 SOP + Shared Facts + 目标格式 SOP |
+| Office↔PDF、合并拆分、水印、页码 | Convert | 格式转换 SOP + conversion/PDF tools |
+| 正式交付前检查并局部返修 | Validation | Content/Data/Structure/Visual 四级质量契约 |
+
+## 六、Scenario SOP 与 Atomic Capability
+
+```text
+真实业务任务
       ↓
-Scenario SOP Router
-├── 选择 1 个主 SOP
-└── 按需组合 0~2 个辅助 SOP
+Task Model 分类
       ↓
-Atomic Capabilities
+1 个主 Scenario SOP + 最少辅助 SOP
+      ↓
+Atomic Office Engine
 ├── DOCX create / inspect / edit / format / replace
 ├── XLSX create / inspect / analyze / edit / format
-├── PPTX primitive create / inspect / edit / format / audit
+├── PPTX create primitives / inspect / edit / format / audit
 ├── PDF create / inspect / merge / split / stamp
-└── Convert / render / layout helpers
+└── Convert / render / layout / verify
       ↓
-Quality & Inspection
-├── machine assertions
-├── structural audit
-├── render boundary audit
-└── local repair loop
+Content / Data / Structure / Visual
+      ↓
+Local Repair
+      ↓
+Deliver
 ```
 
-## 五、0.1.3 核心升级
+SOP 固定的是工作方法，不固定业务指标、章节数、PPT 页数、配色、图表或企业模板。底层能力不会因为 SOP 收敛而减少。
 
-0.1.3 不删除任何既有能力，重点优化**真实场景覆盖与 SOP 路由层**。
+## 七、Workflow：跨文件一致性
 
-### 1. 核心 SOP 从“按文件/案例罗列”升级为“按真实工作方法路由”
-
-新增明确规则：
+跨文件不是简单串联。例如：
 
 ```text
-真实任务 → 1 个主 SOP → 0~2 个辅助 SOP → 原子能力组合 → 质量闭环
+Excel → Analyze → Word → PPT → PDF
 ```
 
-不因为行业、报告名称、文件组合不同就新增 SOP。
+应维护统一 **Shared Facts**：指标、值、单位、时间范围、计算口径、来源和结论。不同交付物从同一事实层派生，避免 Word、PPT 和 PDF 中出现数值/结论漂移。
 
-### 2. 新增真实场景 SOP
+目前由 `SKILL.md + SOP Router` 作为轻量 Orchestrator；**暂不引入一个重型万能 workflow.py**。只有真实案例反复证明轻量路由不足时才升级。
 
-补齐此前缺少的三个通用工作方法：
+## 八、质量契约
 
-- **从材料创作文档**：资料/数据/笔记 → Word 报告、方案、总结；
-- **多源材料整合**：多个 Excel/DOCX/PDF/PPTX/图片 → 统一语义结构 → 目标交付物；
-- **Office 质量检查与局部返修**：作为所有正式交付任务可复用的辅助 SOP。
+正式交付按任务需要验证：
 
-### 3. 优化既有 SOP
+- **Content**：内容、事实、关键文本、名称、日期、结论；
+- **Data**：数值、公式、汇总、单位、图表数据源和口径；
+- **Structure**：文件内部结构、Sheet/Section/Slide/Page 和引用关系；
+- **Visual**：真实渲染后的溢出、重叠、乱码、分页、可读性和图片变形。
 
-数据分析、Excel 清洗、Word 修改、PPT 制作/重构、格式转换 SOP 都补充了：
+```text
+Execute → Validate → Fail? → Local Repair → Validate → Deliver
+```
 
-- 适用真实场景；
-- 动态判断原则；
-- 与其他 SOP 的组合方式；
-- 原子能力与质量闭环的边界。
-
-### 4. `SKILL.md` 增加场景路由规则
-
-Agent 不再仅按文件格式选择脚本，而是先判断当前真实工作方法，再加载最少必要 SOP。底层能力列表保持完整，没有因为 SOP 收敛而删除。
-
-## 六、核心能力矩阵
+## 九、核心能力矩阵
 
 | 能力域 | 当前主要能力 |
 |---|---|
-| DOCX | create / inspect / **fine-grained edit** / format / replace |
-| XLSX | create / inspect / **generic analyze** / **fine-grained edit** / format |
-| PPTX | **primitive create** / inspect / **fine-grained edit** / format / structural audit |
+| DOCX | create / inspect / fine-grained edit / format / replace |
+| XLSX | create / inspect / generic analyze / fine-grained edit / format |
+| PPTX | primitive create / inspect / fine-grained edit / format / structural audit |
 | PDF | create / inspect / merge / split / stamp |
 | 转换 | Pandoc / LibreOffice Headless / collision-safe output |
-| 渲染 | PDF → PNG |
+| 渲染 | PDF → PNG / render boundary audit |
 | 质量 | check_pdf / render_audit / verify / render review / local repair SOP |
 | 环境 | offline-first init / runtime probe / smoke / ready cache |
-| 方法 | 核心真实场景 SOP + SOP 组合路由 + 人为触发 Skill Feedback Meta SOP |
+| 方法 | Task Model + U-I-C-P-E-V-D + 场景 SOP 路由 + Skill Feedback Meta SOP |
 
-详细说明见 [`references/capabilities.md`](references/capabilities.md)。
+详细能力见 [`references/capabilities.md`](references/capabilities.md)。
 
-## 七、核心 SOP
-
-位于 [`skills/open-office-skill/references/sop/`](skills/open-office-skill/references/sop/README.md)：
-
-### 主 SOP
-
-1. 数据分析与报告；
-2. 表格清洗、校验与报表整理；
-3. 从材料创作文档；
-4. 文档审阅、润色与精细修改；
-5. 从材料或分析结果制作演示材料；
-6. 演示材料重构与美化；
-7. 多源材料整合；
-8. Office 格式转换与交付。
-
-### 通用辅助 SOP
-
-- Office 质量检查与局部返修；
-- Skill 真实任务反馈与改进抽取（**仅 Skill 制作者显式触发**）。
-
-新增 SOP 的判断标准只有一个：**是否出现了一种无法被现有 SOP 组合合理覆盖的新工作方法。** 行业不同、指标不同、文件顺序不同，不构成新增 SOP 的理由。
-
-## 八、快速开始
+## 十、快速开始
 
 ```bash
 cd skills/open-office-skill
 python3 auto/init.py
 export PATH="$HOME/.local/bin:$PATH"
 office-run scripts/common/smoke.py
-```
-
-### Excel 通用画像
-
-```bash
-office-run scripts/xlsx/analyze.py input.xlsx --output analysis.json
 ```
 
 ### 精细修改
@@ -221,57 +199,71 @@ office-run scripts/docx/edit.py input.docx operations.json output.docx
 office-run scripts/pptx/edit.py input.pptx operations.json output.pptx
 ```
 
-### PPTX 结构 + 真实渲染验证
+### Excel 通用画像
+
+```bash
+office-run scripts/xlsx/analyze.py input.xlsx --output analysis.json
+```
+
+### 交付质量验证
 
 ```bash
 office-run scripts/pptx/audit.py output.pptx --safe-margin-ratio 0.02
 office-run scripts/quality/verify.py output.pptx --no-blank --max-bottom 0.96
 ```
 
-## 九、仓库结构
+## 十一、0.1.5 核心升级
+
+0.1.5 是一次**真实 DOCX 修复失败驱动的 Tool 可靠性版本**，仍坚持“精细原子能力 + 真实场景 SOP + 独立质量闭环”：
+
+- `docx/inspect.py --deep`：直接看到 Run 级字体/字号/颜色、分节、页眉页脚、表格 merge/grid/nesting，减少 Agent 手工解压 OOXML；
+- DOCX 原子操作增强：固定表格 grid 布局、CJK 字体映射、Section 方向/页边距、Header/Footer、实时 PAGE 字段、字符单位首行缩进；
+- `add_table` 先写数据再 merge，规避合并后 python-docx 索引折叠问题；
+- `check_pdf.py` 对 expected text 做空白归一化，并增加 `--bbox-margin` 可选文本边界断言；
+- 文档修改 SOP 增加“局部 Edit vs 系统性 Rebuild”判断，不把 Minimal Change 误解成“永远禁止重建”；
+- 明确 `format.py` 是全局归一化 Tool，不承担复杂结构修复；
+- 新增硬性工程门槛：**任何 Tool 修改都必须有针对性单元/回归测试实际通过。**
+
+这次没有新增固定“乱排版文档模板”，目录页码两轮回填也只作为观察型 SOP 流程保留。
+
+## 十二、当前核心设计思路与未来方向
+
+### 当前设计思路
+
+> **市场真实场景告诉我们用户在做什么；真实案例告诉我们最优步骤；Task Model 抽象共性；Scenario SOP 指导工作；Atomic Capability 完成精细操作；Validation 保证最终可直接交付；Feedback 驱动下一版本。**
+
+### 未来方向
+
+1. **补齐 Inspect / Document Model**：基于真实案例审计 Word Section/Header/Footer/Styles、Excel Pivot/Data Validation/Conditional Formatting、PPT Master/Theme、PDF OCR/Form/Encryption 等结构能力，不能“报告里有就宣称支持”；
+2. **继续补齐精细原子能力**：真实任务出现通用临时代码时优先沉淀 Atomic Capability；
+3. **质量契约继续工具化**：提高 Content/Data/Structure/Visual 的机器验证覆盖率；
+4. **增强跨文件一致性**：逐步沉淀 Shared Facts、来源和指标口径管理；
+5. **建立真实任务 Benchmark**：用任务成功率、数据正确性、内容正确性、结构、视觉、指令遵循和跨文件一致性衡量 Skill，而不是 API 数量；
+6. **继续真实案例驱动 SOP**：已有 SOP 优先优化，只有新工作方法反复出现才新增 SOP；
+7. **保持轻量 Orchestrator**：除非真实执行反复证明必要，否则不引入大一统工作流引擎。
+
+## 十三、仓库结构与版本治理
 
 ```text
 open-office-skill/
-├── README.md
-├── VERSION                       # 0.1.3
-├── CHANGELOG.md
-├── LICENSE
-├── bin/
-│   ├── package_skills.py
-│   └── start_iteration.py
-├── docs/                         # 仓库治理 / 版本演进；绝不作为迭代记录打进 Skill
+├── README.md                       # 中文
+├── README.en.md                    # English
+├── CHANGELOG.md                    # English
+├── CHANGELOG.zh-CN.md              # 中文
+├── VERSION                         # 0.1.5
+├── docs/
+│   ├── research/                   # 市场/方法研究，仅仓库级
 │   ├── design/
 │   ├── versions/
 │   └── iterations/
-│       ├── 0.1.2/
-│       └── 0.1.3/
+│       └── 0.1.5/
 │           ├── retrospective.md
-│           └── 0.1.3.md
-├── references/                   # 项目级长期说明
-└── skills/
-    └── open-office-skill/
-        ├── SKILL.md
-        ├── VERSION               # 0.1.3
-        ├── auto/
-        ├── scripts/
-        ├── references/sop/       # Agent 运行时真实办公 SOP
-        ├── wheels/
-        ├── examples/
-        └── test/
+│           └── 0.1.5.md
+└── skills/open-office-skill/       # Agent 运行时 Skill，不含迭代记录
 ```
 
-> **版本复盘、迭代方案始终只放项目根 `docs/`；`skills/` 只包含 Agent 真正运行所需的能力、SOP 和资源。**
+版本迭代记录永远只放 `docs/`，不进入 Skill 包。
 
-## 十、一键打包 Skill
+## License
 
-项目根目录执行：
-
-```bash
-python3 bin/package_skills.py --force
-```
-
-会将 `skills/` 下每个一级 Skill 分别打成 ZIP。仓库级 `docs/`、项目 `references/`、CHANGELOG 等不会被打入 Skill ZIP。
-
-## 十一、License
-
-项目使用 MIT License。Skill 内随包分发的第三方 Python wheel 保留各自上游许可证，详见 `THIRD_PARTY_NOTICES.md`。
+MIT License。第三方依赖保持各自上游许可证，详见 Skill 内 `THIRD_PARTY_NOTICES.md`。

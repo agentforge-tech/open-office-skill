@@ -1,4 +1,4 @@
-# open-office-skill 0.1.3 Overview
+# open-office-skill 0.1.4 Overview
 
 ## Positioning
 
@@ -49,7 +49,7 @@ inspect existing asset
 
 ## Version
 
-Current version: `0.1.3`.
+Current version: `0.1.4`.
 
 ## 0.1.2 additions
 
@@ -62,3 +62,8 @@ Current version: `0.1.3`.
 ## 0.1.3 scenario routing
 
 0.1.3 keeps all 0.1.2 atomic capabilities and introduces a clearer real-work routing model: choose one primary scenario SOP, optionally add a small number of companion SOPs, compose precise operations, then verify and repair locally. New core work methods cover document creation from materials, multi-source integration, and reusable quality/local repair.
+
+
+## 0.1.4 methodology
+
+0.1.4 keeps every 0.1.3 engine capability and stabilizes the decision layer around six composable Task Models, the U-I-C-P-E-V-D execution protocol, Read Before Write, Minimal Change, Evidence First, Transform ≠ Convert, four-dimensional validation, and cross-file shared facts.

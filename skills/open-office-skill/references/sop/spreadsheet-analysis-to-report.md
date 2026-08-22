@@ -1,8 +1,14 @@
 # SOP：数据分析与报告
 
+> Task Model: **Analyze**（按需组合 Generate / Transform）
+
 ## 适用场景
 
 从一个或多个 Excel 工作表中理解数据、回答用户真正关心的问题，并形成分析结果、XLSX、DOCX 或进一步的 PPTX 交付物。**不预设固定指标和固定章节。**
+
+## Evidence First
+
+分析结论默认遵循 `Data → Fact → Calculation → Insight → Recommendation`。事实与计算必须可追溯到输入数据；无法验证的业务原因只能作为假设或待验证问题，不应写成确定结论。
 
 ## 步骤
 
