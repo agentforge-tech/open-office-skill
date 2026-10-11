@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# 提交前：强制把 skills/open-office-skill 打包为 skills/open-office-skill.zip，并加入本次提交。
+# 启用方式（仓库根执行一次）：git config core.hooksPath githooks
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+if [ ! -d "skills/open-office-skill" ]; then
+  exit 0
+fi
+
+echo "[githooks/pre-commit] 打包 Skill → skills/open-office-skill.zip"
+python3 bin/package_skills.py --force > /dev/null
+git add skills/open-office-skill.zip

@@ -57,7 +57,8 @@ class TestWheelNameParsing(unittest.TestCase):
     """从 wheel 文件名解析分发名。"""
 
     def setUp(self):
-        self.tmp = Path(mock.patch("tempfile.mkdtemp").start() or "/tmp")
+        self.tmp = Path(tempfile.mkdtemp(prefix="officetest_"))
+        self.addCleanup(__import__("shutil").rmtree, self.tmp, ignore_errors=True)
         # 构造一个假的 wheels 目录结构
         self.wheels = Path("/tmp/__test_wheels__")
         (self.wheels / "any").mkdir(parents=True, exist_ok=True)

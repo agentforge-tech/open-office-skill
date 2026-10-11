@@ -25,6 +25,34 @@ AI Agents are moving from text generation to real office execution: understandin
 - Validation is an independent stage; successful `save()` is not task success.
 - Real execution evidence drives Skill evolution through a human-triggered feedback SOP.
 
+## One-click install
+
+Download the packaged Skill in one command (the URL maps directly to the repository file):
+
+```bash
+curl -fsSL -o open-office-skill.zip \
+  https://raw.githubusercontent.com/agentforge-tech/open-office-skill/master/skills/open-office-skill.zip
+
+unzip open-office-skill.zip -d "<your Agent/Sandbox skills directory>"
+```
+
+You can also download `skills/open-office-skill.zip` from the repository or Releases, or build it from source:
+
+```bash
+git clone https://github.com/agentforge-tech/open-office-skill.git
+cd open-office-skill
+python3 bin/package_skills.py --force     # outputs skills/open-office-skill.zip
+```
+
+## Quick start
+
+```bash
+cd skills/open-office-skill
+python3 auto/init.py
+export PATH="$HOME/.local/bin:$PATH"
+office-run scripts/common/smoke.py
+```
+
 ## Unified methodology
 
 Human-facing model:
@@ -119,7 +147,7 @@ Execute → Validate → Fail? → Local Repair → Validate → Deliver
 
 | Domain | Current capabilities |
 |---|---|
-| DOCX | create / deep inspect + numbering / role retype / fine-grained edit / format / replace |
+| DOCX | create / deep inspect + numbering / role retype / fine-grained edit / format / replace / **review comments** |
 | XLSX | create / inspect / generic analyze / fine-grained edit / format |
 | PPTX | primitive create / inspect / fine-grained edit / format / structural audit |
 | PDF | create / inspect / merge / split / stamp |
@@ -130,15 +158,6 @@ Execute → Validate → Fail? → Local Repair → Validate → Deliver
 | Method | Task Models + U-I-C-P-E-V-D + scenario SOP routing + human-triggered feedback |
 
 See [`references/capabilities.md`](references/capabilities.md) for details.
-
-## Quick start
-
-```bash
-cd skills/open-office-skill
-python3 auto/init.py
-export PATH="$HOME/.local/bin:$PATH"
-office-run scripts/common/smoke.py
-```
 
 ## What changed in 0.1.6
 
@@ -172,6 +191,13 @@ Future direction:
 ## Repository governance
 
 Repository-level research, retrospectives and version decisions live under `docs/` and are never packaged into the runtime Skill. The runtime Skill contains only what the Agent needs to perform Office work.
+
+## Links
+
+- Repository: https://github.com/agentforge-tech/open-office-skill
+- Issues: https://github.com/agentforge-tech/open-office-skill/issues
+- Runtime SOP router: [skills/open-office-skill/references/sop/README.md](skills/open-office-skill/references/sop/README.md)
+- Packaging & release: [references/packaging-release.md](references/packaging-release.md)
 
 ## License
 

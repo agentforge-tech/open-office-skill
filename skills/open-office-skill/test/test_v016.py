@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -91,6 +92,7 @@ class V016RegressionTest(unittest.TestCase):
             self.assertFalse(result["pass"]); types=[x["type"] for x in result["issues"]]
             self.assertIn("same_style_format_drift", types); self.assertIn("heading_keep_with_next_missing", types)
 
+    @unittest.skipUnless(shutil.which("pdftoppm"), "pdftoppm (Poppler) required for render cache tests")
     def test_verify_persists_and_reuses_rendered_artifacts(self):
         with tempfile.TemporaryDirectory() as td:
             td=Path(td); pdf=td/"one.pdf"; artifacts=td/"artifacts"
@@ -99,6 +101,7 @@ class V016RegressionTest(unittest.TestCase):
             first=self.run_script("scripts/quality/verify.py",*args); d1=json.loads(first.stdout); self.assertFalse(d1["render_cache"]["reused"]); self.assertTrue(Path(d1["render_cache"]["manifest"]).exists())
             second=self.run_script("scripts/quality/verify.py",*args); d2=json.loads(second.stdout); self.assertTrue(d2["render_cache"]["reused"]); self.assertTrue((artifacts/"verify-result.json").exists())
 
+    @unittest.skipUnless(shutil.which("pdftoppm"), "pdftoppm (Poppler) required for render cache tests")
     def test_render_review_reuses_pdf_render_cache(self):
         with tempfile.TemporaryDirectory() as td:
             td=Path(td); pdf=td/"one.pdf"; out=td/"render"

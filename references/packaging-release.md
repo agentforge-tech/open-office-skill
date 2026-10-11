@@ -8,7 +8,7 @@
 python3 bin/package_skills.py --force
 ```
 
-默认扫描 `skills/` 下一级目录并生成同名 ZIP。
+默认扫描 `skills/` 下一级目录，并在 **`skills/`** 下生成同名 ZIP（即 `skills/open-office-skill.zip`），方便用户一键下载整包。可用 `--output-dir <目录>` 指定其他输出位置。
 
 ## 发布前检查
 

@@ -72,8 +72,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--output-dir",
-        default=".",
-        help="ZIP output directory. Default: current working directory.",
+        default=None,
+        help="ZIP output directory. Default: ./skills (i.e. skills/<name>.zip).",
     )
     parser.add_argument(
         "--force",
@@ -87,7 +87,7 @@ def main() -> int:
     args = parse_args()
     root = repo_root()
     skills_root = root / "skills"
-    output_dir = Path(args.output_dir).expanduser().resolve()
+    output_dir = Path(args.output_dir).expanduser().resolve() if args.output_dir else skills_root
 
     available = {p.name: p for p in skill_dirs(skills_root)}
     names = args.skills or list(available)

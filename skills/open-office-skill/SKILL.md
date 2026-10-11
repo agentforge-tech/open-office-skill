@@ -1,340 +1,123 @@
 ---
 name: open-office-skill
-description: Fine-grained Office operations for AI Agents, combining complete composable DOCX/PPTX/XLSX/PDF capabilities with a small set of real-world scenario SOPs, conversion, rendering, and quality verification.
+description: 面向 AI Agent 的精细 Office 操作能力：完整的 DOCX/PPTX/XLSX/PDF 可组合原子能力 + 少量真实场景 SOP + 格式转换、渲染与质量验证。
 license: MIT
 ---
 
-# Open Office Expert
+# Office 精细操作专家
 
-Use this Skill for Word, Excel, PowerPoint, PDF, and cross-format office work.
+用于 Word、Excel、PowerPoint、PDF 以及跨格式的办公任务。本文件是**总入口与路由表**：只说明有哪些能力、以及细粒度操作/场景方法分别在哪个 SOP 文件中维护，具体操作指南不再堆在本文件里。
 
-## Core positioning
+## 核心定位
 
-This Skill is **not a fixed Office template generator**. It is a three-layer Office capability system:
+三层能力体系：
 
-1. **Scenario SOP Layer** — a small set of real-world work methods distilled from repeated cases;
-2. **Atomic Office Engine** — complete, precise, composable DOCX / XLSX / PPTX / PDF operations;
-3. **Validation & Repair Layer** — content/data/structure/visual checks plus precise local repair.
-
-The human-facing idea is simple:
+1. **场景 SOP 层** —— 从真实案例沉淀的少量工作方法（按文件类型 + 应用场景分目录）。
+2. **Office 原子能力引擎** —— 完整、精确、可组合的 DOCX / XLSX / PPTX / PDF 操作。
+3. **验证与返修层** —— Content / Data / Structure / Visual 检查 + 精确局部返修。
 
 ```text
-Understand → Structure → Operate → Validate → Deliver
+面向人：理解 → 组织 → 操作 → 验证 → 交付
+面向 Agent：Understand → Inspect → Classify → Plan → Execute → Validate → Deliver
 ```
 
-The Agent-facing execution protocol is stricter:
+任务复杂或跨格式时，先读 [`references/sop/_meta/统一执行协议.md`](references/sop/_meta/统一执行协议.md)（含 U-I-C-P-E-V-D、Task Model、四条原则、Validation Contract、环境初始化）。
+
+## Task Model（任务模型）
+
+`Generate`（生成）· `Edit`（编辑）· `Analyze`（分析）· `Transform`（重构）· `Convert`（转换）· `Workflow`（工作流）。
+
+Task Model 是**路由标签，不是固定工作流**；不要围绕它们写六个大而全的脚本。
+
+## 核心执行原则
+
+1. **先读后写（Read Before Write）**：存在输入文件时先检查结构，再编辑或重建。
+2. **Edit 最小改动（Minimal Change）**：默认 `Inspect → Locate → Patch → Validate`，不因局部需求整份重建。
+3. **Analyze 证据优先（Evidence First）**：`数据 → 事实 → 计算 → 洞察 → 建议` 可追溯。
+4. **Transform ≠ Convert**：Convert 保真；Transform 理解、抽取、重组、重新表达。
+5. 保留原文件（除非用户要求覆盖）；优先用 Skill 原子脚本而非临时大段 Office 代码；不执行宏。
+
+## 质量契约
+
+文件保存成功**不等于**任务成功，按任务验证 **Content / Data / Structure / Visual**，并执行 `执行 → 验证 → 局部返修 → 验证 → 交付`。完整契约与工具见 [`references/sop/_meta/质量检查与局部返修.md`](references/sop/_meta/质量检查与局部返修.md)。
+
+## 跨文件一致性
+
+多文件工作流维护统一 Shared Facts（实体、指标、值、单位、时间范围、计算口径、来源、结论），各交付物从同一事实层派生，避免数值/结论漂移。
+
+## 场景路由规则
 
 ```text
-Understand → Inspect → Classify → Plan → Execute → Validate → Deliver
+真实任务 → 分类 Task Model → 选择 1 个主场景 SOP → 按需增加最少辅助 SOP
+        → 组合原子能力 → 验证 → 精确局部返修
 ```
 
-Read [`references/sop/office-unified-execution-protocol.md`](references/sop/office-unified-execution-protocol.md) when the task is complex or cross-format.
+不要仅因文件格式组合不同就新建工作流；SOP 不得强加固定业务指标、章节、配色、版式或模板。
 
-## Task models
-
-Classify the task using one or more of:
-
-- `Generate` — create a new deliverable;
-- `Edit` — modify an existing file;
-- `Analyze` — derive evidence-backed findings from data/material;
-- `Transform` — understand and reorganize information into a new expression form;
-- `Convert` — fidelity-oriented format conversion;
-- `Workflow` — multi-file or multi-stage Office work.
-
-Task models are **routing labels, not fixed workflows**. Do not build six monolithic scripts around them.
-
-## Core execution principles
-
-1. **Read Before Write.** When an input file exists, inspect the relevant structure before editing or rebuilding it.
-2. **Minimal Change for Edit.** Default to `Inspect → Locate → Patch → Validate`; do not regenerate an entire file for a local request.
-3. **Evidence First for Analyze.** Keep `Data → Fact → Calculation → Insight → Recommendation` traceable; unsupported causes remain hypotheses.
-4. **Transform ≠ Convert.** Convert preserves; Transform understands, extracts, restructures and re-expresses.
-5. Preserve the original file unless the user explicitly asks to overwrite it.
-6. Prefer Skill atomic scripts over generating large ad-hoc `python-docx` / `openpyxl` / `python-pptx` programs.
-7. Use `create.py` when building from scratch; use `edit.py` for targeted changes; use `format.py` only for justified global normalization. `format.py` is **not** a repair engine for mixed Run formatting, merged/nested table corruption, section-orientation conflicts, or header/footer inconsistencies.
-8. Preserve formulas, relationships, metadata, and intentional branding unless the task requires changing them.
-9. Never claim pixel-perfect fidelity without rendering and inspecting layout-sensitive output.
-10. Do not execute embedded macros.
-
-## Validation contract
-
-A file being saved successfully does **not** mean the task succeeded. Validate the dimensions required by the task:
-
-- **Content** — text, facts, names, dates, conclusions;
-- **Data** — numbers, formulas, totals, units, chart sources, metric definitions;
-- **Structure** — document/sheet/slide/page structure and relationships;
-- **Visual** — rendered readability, overflow, overlap, clipping, page breaks, fonts and image distortion.
-
-Use `Execute → Validate → Local Repair → Validate → Deliver` until the required dimensions pass.
-
-## Workflow consistency
-
-For multi-file workflows, maintain shared facts across deliverables: entity, metric, value, unit, time range, calculation definition, source and conclusion. Do not independently re-summarize the same numbers for Word, PPT and PDF if that can cause drift.
-
-## Scenario routing rule
-
-```text
-real task
-  → classify task model(s)
-  → choose 1 primary scenario SOP
-  → optionally add the minimum companion SOPs
-  → compose atomic capabilities
-  → validate
-  → precise local repair
-```
-
-Do not create a new workflow merely because file formats are combined differently. `XLSX → DOCX → PPTX` is normally a composition of existing SOPs, not a dedicated fixed workflow. A scenario SOP must not force fixed business metrics, chapter counts, colors, layouts, page counts, or business templates unless the user explicitly requests them.
-
-## Agent Quick Start
+## Agent 快速开始
 
 ```bash
+cd skills/open-office-skill
 python3 auto/init.py
 export PATH="$HOME/.local/bin:$PATH"
-office-run <skill根目录>/scripts/common/smoke.py
+office-run scripts/common/smoke.py
 ```
 
-The initializer is offline-first and multi-architecture aware. It writes launchers to `$HOME/.local/bin` and a runtime report under `~/.sandbox-agent/reports/open-office-skill/`.
+初始化器离线优先、多架构自适应；系统能力探测用 `office-run scripts/common/runtime_probe.py`。详见 [`references/sop/_meta/统一执行协议.md`](references/sop/_meta/统一执行协议.md)。
 
-Use runtime discovery instead of hardcoding paths. The probe also reports system-tool capabilities/degraded modes; it does not install OS packages:
+## 选择工作模式
 
-```bash
-office-run <skill根目录>/scripts/common/runtime_probe.py
-```
+- **A. 已有文件精确修改**：`inspect → edit.py → inspect/audit → 质量检查`（不要整份重建）。
+- **B. 从材料创建新文件**：`理解材料 → 规划内容 → create.py → edit.py 微调 → 质量检查`（spec 是结构，不是模板）。
+- **C. 整体规范化**：先 inspect；确实缺乏统一样式才用 `format.py`，否则用 `edit.py` 选择性修改。
 
-## Choose the working mode
+## 工具操作路由（细粒度能力在哪里维护）
 
-### A. Existing file needs a precise change
+本文件只列能力类别；**每个类型的核心工具操作在 `精细操作指南.md`，场景工作流在对应场景 SOP，类型内路由在各类型的 `README.md`**。三层路由：SKILL.md → `references/sop/README.md` → 类型目录 `README.md`（再分“核心操作 / 场景”）。
 
-Use:
+| 类型 | 细粒度能力（概览） | 核心精细化操作 | 场景工作流 |
+|---|---|---|---|
+| **DOCX** | 创建 · 深度检查（Run/编号/分节/页眉页脚/表格）· 角色重映射 · 精细编辑 · 格式化 · 文本替换 · **插入批注** | [docx/精细操作指南.md](references/sop/docx/精细操作指南.md) | [docx/文档审阅与润色.md](references/sop/docx/文档审阅与润色.md) |
+| **XLSX** | 创建 · 检查 · 通用分析画像 · 精细编辑（值/公式/区域/行列/合并/样式/冻结/筛选/图表）· 报表格式化 | [xlsx/精细操作指南.md](references/sop/xlsx/精细操作指南.md) | [xlsx/表格清洗与规范化.md](references/sop/xlsx/表格清洗与规范化.md) |
+| **PPTX** | 原语创建（textbox/rect/image/table/chart）· 检查 · 精细编辑 · 字体规范化 · 结构审计 | [pptx/精细操作指南.md](references/sop/pptx/精细操作指南.md) | [pptx/演示重构与美化.md](references/sop/pptx/演示重构与美化.md) |
+| **PDF / 转换 / 渲染** | 检查 · 创建 · 合并 · 拆分 · 水印页码 · Pandoc/LibreOffice 转换 · PDF→PNG 渲染 | [pdf/精细操作指南.md](references/sop/pdf/精细操作指南.md) | [pdf/格式转换与交付.md](references/sop/pdf/格式转换与交付.md) |
+| **质量与验证** | 内容保真比较 · 布局一致性 · 渲染边界/复核 · 交付验证 · 局部返修 · PPTX 审计 | [_meta/质量检查与局部返修.md](references/sop/_meta/质量检查与局部返修.md) | — |
+| **统一协议与环境** | U-I-C-P-E-V-D · Task Model · JSON envelope · 离线初始化 · 运行时探测 | [_meta/统一执行协议.md](references/sop/_meta/统一执行协议.md) | — |
 
-```text
-inspect → edit.py operations → inspect/audit → quality check
-```
+## 场景 SOP 路由（核心）
 
-Do **not** regenerate the whole file just because one paragraph, cell, table, formula, or shape must change.
+按**真实工作方法**路由，只读主 SOP 与必需的最少辅助 SOP。SOP 按**文件类型操作**（`docx/ xlsx/ pptx/ pdf/`）与**应用场景**（`scenario/`）分组，跨领域方法放 `_meta/`。
 
-### B. New file must be created from source material
-
-Use:
-
-```text
-understand source → plan content → create.py → targeted edit.py refinements → quality check
-```
-
-Creation specs are structures, not business templates. Determine headings, tables, charts, and slides from the task.
-
-### C. Existing file needs broad normalization
-
-Inspect first. If the document genuinely lacks a coherent style, use `format.py`; otherwise use `edit.py` for selective changes to preserve intentional branding.
-
-## Atomic capability routing
-
-### DOCX
-
-- Create: `scripts/docx/create.py`
-- Inspect: `scripts/docx/inspect.py` (`--deep` for Run formatting, numbering diagnostics, section/header/footer, table merge/grid/nesting and anomaly signals)
-- Role remapping: `scripts/docx/retype.py` (explicit selector-based paragraph Style/outline remapping with `--dry-run`)
-- **Fine-grained edit: `scripts/docx/edit.py`**
-- Global formatting: `scripts/docx/format.py`
-- Text replacement: `scripts/docx/replace.py`
-
-`docx/edit.py` supports paragraph insertion/deletion/text, paragraph formatting, Run typography/CJK fonts, table cell edits/rows/merges/fixed grid layout, section orientation/margins, header/footer text, live PAGE fields, first-line character indentation, pictures, headings, and page breaks.
-
-Use `docx/retype.py` when the content is correct but paragraph roles/styles are structurally wrong. Prefer `--dry-run` first. Retyping is a role repair tool, not a document template or a reason to rewrite text.
-
-For a layout-sensitive or intentionally messy DOCX, start with:
-
-```bash
-office-run scripts/docx/inspect.py input.docx --deep
-```
-
-Deep inspection also exposes numbering `numId / level / abstract definition / continuity` signals so list hierarchy can be diagnosed before editing.
-
-Choose **local edit** when defects are isolated. Rebuild only when structural pollution is systemic (for example mixed Run pollution + broken merged/nested tables + conflicting sections + inconsistent headers/footers together). Minimal Change means avoiding unnecessary change, not forbidding a justified rebuild.
-
-Example:
-
-```json
-[
-  {"op":"set_paragraph_text","paragraph":3,"text":"新的结论"},
-  {"op":"set_run_format","paragraph":3,"run":0,"bold":true,"size_pt":12},
-  {"op":"set_cell","table":0,"row":1,"col":2,"text":"已完成"}
-]
-```
-
-```bash
-office-run scripts/docx/edit.py input.docx ops.json output.docx
-```
-
-### XLSX
-
-- Create: `scripts/xlsx/create.py`
-- Inspect: `scripts/xlsx/inspect.py`
-- **Generic analysis/profile: `scripts/xlsx/analyze.py`**
-- **Fine-grained edit: `scripts/xlsx/edit.py`**
-- Global report formatting: `scripts/xlsx/format.py`
-
-`xlsx/analyze.py` provides generic column profiling (types, nulls, uniqueness, distributions, numeric/date stats and quality signals) without imposing business KPIs.
-
-`xlsx/edit.py` supports cell values/formulas, range writes, row/column insert/delete, merge/unmerge, style, width/height, freeze panes, filters, gridlines, sheet management, and basic charts.
-
-Example:
-
-```json
-[
-  {"op":"set_formula","sheet":"汇总","cell":"F2","formula":"SUM(B2:E2)"},
-  {"op":"set_style","sheet":"汇总","range":"A1:F1","font":{"bold":true},"fill":"EDEDED"},
-  {"op":"set_column_width","sheet":"汇总","column":"F","width":18}
-]
-```
-
-### PPTX
-
-- Create: `scripts/pptx/create.py` — composable `textbox / rect / image / table / chart` primitives; legacy `title + bullets` remains supported
-- Inspect: `scripts/pptx/inspect.py`
-- **Fine-grained edit: `scripts/pptx/edit.py`**
-- Global typography normalization: `scripts/pptx/format.py`
-- Layout audit: `scripts/pptx/audit.py`
-
-`pptx/create.py` accepts optional user-provided style tokens but does not impose built-in corporate themes or KPI templates. Compose higher-level layouts from primitives.
-
-`pptx/edit.py` supports shape text, typography, move/resize, text boxes, images, shape deletion, and slide addition.
-
-Example:
-
-```json
-[
-  {"op":"set_shape_text","slide":2,"shape":1,"text":"核心结论"},
-  {"op":"move_resize","slide":2,"shape":1,"left_in":0.8,"top_in":0.5,"width_in":5.2},
-  {"op":"set_text_style","slide":2,"shape":1,"size_pt":26,"bold":true}
-]
-```
-
-### PDF
-
-- Inspect: `scripts/pdf/inspect.py`
-- Create: `scripts/pdf/create.py`
-- Merge: `scripts/pdf/merge.py`
-- Split: `scripts/pdf/split.py`
-- Watermark/page numbering: `scripts/pdf/stamp.py`
-
-PDF is fixed-layout. For complex reflow, reconstruct in a structured source format and export a new PDF rather than pretending arbitrary PDF text can be safely reflowed in place.
-
-### Conversion and rendering
-
-- Pandoc conversion: `scripts/convert/pandoc_convert.py`
-- LibreOffice conversion: `scripts/convert/office_convert.py` — collision-safe by default (`--on-conflict suffix-source`)
-- PDF page rendering: `scripts/convert/render_pdf.py`
-- Render boundary audit: `scripts/quality/render_audit.py`
-- Render review/cache: `scripts/quality/render_review.py`
-- Content fidelity comparison: `scripts/quality/compare_docs.py`
-- DOCX layout consistency audit: `scripts/quality/layout_consistency.py`
-- Generic delivery verification: `scripts/quality/verify.py` (`--artifacts-dir` persists converted/rendered artifacts for reuse)
-
-Use Pandoc for text-centric semantic conversion and LibreOffice for fidelity-oriented Office conversion.
-
-For Edit/Convert fidelity, compare source and result when content should be preserved:
-
-```bash
-office-run scripts/quality/compare_docs.py before.docx after.docx
-```
-
-Do **not** use strict text equality as a Transform success criterion: Transform intentionally reorganizes expression.
-
-For repeated verification/review, persist and reuse rendered artifacts:
-
-```bash
-office-run scripts/quality/verify.py output.docx --artifacts-dir .office-verify/output --no-blank
-office-run scripts/quality/render_review.py .office-verify/output/output.pdf .office-verify/output/rendered --json
-```
-
-## Tool output compatibility
-
-New tools should return the forward-compatible JSON envelope `ok / tool / result / warnings`. Stable legacy tools are not rewritten solely for interface uniformity; migrate them when real changes touch them.
-
-## Scenario SOP routing
-
-Route by the **real work method**, not by file extension. Read only the primary SOP and the minimum companion SOPs required.
-
-| Real user intent | Primary SOP | Typical companion SOPs |
+| 真实意图 | 主 SOP | 常用辅助 SOP |
 |---|---|---|
-| Analyze spreadsheet data, discover patterns, produce findings/report | `spreadsheet-analysis-to-report.md` | document creation / presentation creation / quality |
-| Clean, standardize, validate, or organize a workbook | `spreadsheet-cleaning-and-standardization.md` | quality / conversion |
-| Create a new Word report/plan/summary from source material | `document-creation-from-materials.md` | multi-source integration / quality |
-| Revise, polish, or reformat an existing Word file | `document-polish-and-revision.md` | quality |
-| Create a presentation from analysis, reports, notes, PDFs, or other material | `analysis-to-presentation.md` | multi-source integration / quality |
-| Rework or polish an existing presentation | `presentation-rework-and-polish.md` | quality |
-| Combine multiple heterogeneous Office/PDF/image sources into one deliverable | `multi-source-material-integration.md` | document creation or presentation creation / quality |
-| Convert formats, merge/split/stamp PDFs, prepare final delivery formats | `office-format-conversion-and-delivery.md` | quality |
+| 分析表格数据、发现规律、产出结论/报告 | `scenario/数据分析与报告.md` | 从材料创作文档 / 从分析制作演示 / 质量 |
+| 清洗、规范、校验或整理工作簿 | `xlsx/表格清洗与规范化.md` | 质量 / 格式转换 |
+| 从材料创建新的 Word 报告/方案/总结 | `scenario/从材料创作文档.md` | 多源材料整合 / 质量 |
+| 润色、改版式、批注审阅已有 Word | `docx/文档审阅与润色.md` | 质量 |
+| 从分析/报告/笔记/PDF 制作 PPT 汇报 | `scenario/从分析制作演示.md` | 多源材料整合 / 质量 |
+| 重构叙事、局部美化已有 PPT | `pptx/演示重构与美化.md` | 质量 |
+| 多个 Office/PDF/图片整合为一份交付物 | `scenario/多源材料整合.md` | 从材料创作文档 / 从分析制作演示 / 质量 |
+| Office↔PDF、合并拆分、水印、最终交付 | `pdf/格式转换与交付.md` | 质量 |
+| 任意正式交付的最终质量门 | `_meta/质量检查与局部返修.md`（辅助 SOP） | — |
 
-### Companion SOP
-
-Use [`references/sop/office-quality-and-local-repair.md`](references/sop/office-quality-and-local-repair.md) whenever the task is layout-sensitive, data-sensitive, or a formal deliverable. It validates existing output and drives precise local repair; it does not decide business content.
-
-### Composition examples
+### 组合示例
 
 ```text
-"分析 Excel，给我 Word 报告，再做 PPT"
-  primary: spreadsheet-analysis-to-report
-  companion: document-creation-from-materials + analysis-to-presentation
-  final gate: office-quality-and-local-repair
-
-"把多个 Excel/Word/PDF 整理成一份汇报"
-  primary: multi-source-material-integration
-  companion: analysis-to-presentation + office-quality-and-local-repair
-
-"优化现有 PPT 第 6 页和整体一致性"
-  primary: presentation-rework-and-polish
-  companion: office-quality-and-local-repair
+“分析 Excel，给我 Word 报告，再做 PPT”
+  主：数据分析与报告 / 辅：从材料创作文档 + 从分析制作演示 / Gate：质量检查与局部返修
+“把多个 Excel/Word/PDF 整理成一份汇报”
+  主：多源材料整合 / 辅：从分析制作演示 + 质量检查与局部返修
+“优化现有 PPT 第 6 页和整体一致性”
+  主：演示重构与美化 / 辅：质量检查与局部返修
 ```
 
-Do not invent a dedicated SOP for each industry, report name, metric set, or file-format sequence. Add a new core SOP only when repeated real cases reveal a genuinely different work method that cannot be covered cleanly by composition.
+不要为每个行业、报告名、指标集或文件格式序列造专用 SOP；只有反复出现的真实案例暴露无法被现有组合覆盖的**新工作方法**时才新增核心 SOP。
 
-Full index: [`references/sop/README.md`](references/sop/README.md).
+- 总路由：[`references/sop/README.md`](references/sop/README.md)；场景路由：[`references/sop/scenario/README.md`](references/sop/scenario/README.md)；类型路由：`references/sop/<docx|xlsx|pptx|pdf>/README.md`（再分“精细操作指南 / 场景 SOP”）。
+- **人工触发的改进复核**：仅当 Skill 制作者明确要求时，才读 [`references/sop/_meta/Skill反馈与改进.md`](references/sop/_meta/Skill反馈与改进.md)；普通任务禁止自动触发。
 
-- [`references/sop/spreadsheet-analysis-to-report.md`](references/sop/spreadsheet-analysis-to-report.md)
-- [`references/sop/spreadsheet-cleaning-and-standardization.md`](references/sop/spreadsheet-cleaning-and-standardization.md)
-- [`references/sop/document-creation-from-materials.md`](references/sop/document-creation-from-materials.md)
-- [`references/sop/document-polish-and-revision.md`](references/sop/document-polish-and-revision.md)
-- [`references/sop/analysis-to-presentation.md`](references/sop/analysis-to-presentation.md)
-- [`references/sop/presentation-rework-and-polish.md`](references/sop/presentation-rework-and-polish.md)
-- [`references/sop/multi-source-material-integration.md`](references/sop/multi-source-material-integration.md)
-- [`references/sop/office-format-conversion-and-delivery.md`](references/sop/office-format-conversion-and-delivery.md)
-- Companion quality SOP: [`references/sop/office-quality-and-local-repair.md`](references/sop/office-quality-and-local-repair.md)
-- **Human-triggered improvement review:** only when a Skill author explicitly asks to review/feedback/extract Skill improvements from the current Agent context, read [`references/sop/skill-feedback-and-improvement.md`](references/sop/skill-feedback-and-improvement.md); never auto-trigger it during normal Office tasks.
+SOP 规则：**方法稳定、决策动态、原子能力完整。**
 
-SOP rule: **stable work methods, dynamic task decisions, complete atomic capabilities.**
+## 保真边界
 
-## Quality workflow
-
-For layout-sensitive DOCX/PPTX/XLSX work:
-
-1. Save an edited copy.
-2. Re-inspect important structure and values. For complex DOCX repair, use `docx/inspect.py --deep`.
-3. Convert to PDF with collision-safe `office_convert.py`, or use `quality/verify.py` for an existing DOCX/PPTX/PDF.
-4. Run machine assertions. `check_pdf.py` uses whitespace-normalized expected-text matching and can optionally assert text safe margins with Poppler bbox data:
-
-```bash
-office-run scripts/quality/check_pdf.py output.pdf --expect-text "结论,第1页" --no-blank --bbox-margin 18
-```
-
-5. For PPTX, use `pptx/audit.py` for structural bounds/overlap checks.
-6. Use `quality/render_audit.py` for rendered content-boundary checks.
-7. When layout is visually sensitive, render PNG for visual review:
-
-```bash
-office-run scripts/quality/render_review.py output.docx .agenthub-office/review --dpi 144
-```
-
-8. Fix only the problematic source area where possible.
-9. Re-render and re-validate until acceptable.
-
-`--bbox-margin` is an optional text-boundary assertion, not a substitute for visual review; non-text objects still require structure/render inspection.
-
-## Runtime cache
-
-A successful `auto/init.py` writes a ready cache keyed by `requirements.txt` hash and architecture. Use `--force-check` when a complete dependency re-verification is required.
-
-## Fidelity boundaries
-
-Treat macros, SmartArt, complex animations, tracked changes, comments, advanced Excel features, and unsupported OOXML relationships as fidelity-sensitive. Keep backups before low-level modifications and report any known limitation.
+把宏、SmartArt、复杂动画、修订记录、批注、Excel 高级特性以及不受支持的 OOXML 关系视为保真敏感项；低层修改前保留备份，并报告任何已知限制。

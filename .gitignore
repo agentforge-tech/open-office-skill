@@ -15,3 +15,6 @@ __pycache__/
 
 # Generated Skill packages in repository root
 /*.zip
+
+# Keep the packaged Skill zip under skills/ tracked (one-click download artifact)
+!skills/*.zip
