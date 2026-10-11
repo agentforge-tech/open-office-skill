@@ -1,0 +1,19 @@
+bin/package_skills.py
+  s_32066414724cce::t_92393e2a42f7a6 49,53-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "32423279bc00860d705ae1be4ec9f51429484f70",
+  "prompts": {},
+  "sessions": {
+    "s_32066414724cce": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_ed9bf9273ffeZciL6Rs8mN8G1m",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "changlu <939974883@qq.com>"
+    }
+  }
+}
