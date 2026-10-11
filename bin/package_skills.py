@@ -46,11 +46,12 @@ def package_skill(skill_dir: Path, output_dir: Path, force: bool) -> Path:
                     continue
                 arcname = Path(skill_dir.name) / rel_inside_skill
                 if path.is_dir():
-                    # Preserve empty directories when present.
+                    # Preserve empty directories when present (fixed timestamp => reproducible zip).
                     try:
                         next(path.iterdir())
                     except StopIteration:
-                        zf.writestr(str(arcname).rstrip("/") + "/", "")
+                        zi = zipfile.ZipInfo(str(arcname).rstrip("/") + "/", date_time=(1980, 1, 1, 0, 0, 0))
+                        zf.writestr(zi, "")
                 elif path.is_file():
                     zf.write(path, arcname)
         os.replace(tmp_target, target)
