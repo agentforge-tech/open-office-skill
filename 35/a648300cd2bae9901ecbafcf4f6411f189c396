@@ -1,0 +1,111 @@
+githooks/pre-commit
+  s_32066414724cce::t_47551c132dcfe7 1-15
+skills/open-office-skill/references/sop/pdf/精细操作指南.md
+  s_32066414724cce::t_9a1954fad06d35 1-24
+skills/open-office-skill/references/sop/pdf/README.md
+  s_32066414724cce::t_ba85ae04f3a353 1-13
+bin/package_skills.py
+  s_32066414724cce::t_c738e37a9d177f 75-76,90
+skills/open-office-skill/references/sop/README.md
+  s_32066414724cce::t_797b0f1e2e1f91 16-18,32-33,35,45,47,49,54,56,58,66,69,73
+  s_32066414724cce::t_d54e78c0dfd7fa 15,19-31,34,36-44,46,48,50-53,55,57,59-65,67-68,70-72
+skills/open-office-skill/references/sop/xlsx/表格清洗与规范化.md
+  s_32066414724cce::t_a935cb6ba0a2bb 20,22
+  s_32066414724cce::t_f6d21220f53dd5 4,21,23
+.gitignore
+  s_32066414724cce::t_b548f77d4d28da 18-20
+skills/open-office-skill/references/sop/docx/精细操作指南.md
+  s_32066414724cce::t_eaeeecfd9a36b0 1-69
+references/packaging-release.md
+  s_32066414724cce::t_400b09c889dd6a 11
+skills/open-office-skill/references/sop/pptx/README.md
+  s_32066414724cce::t_3e2d33cd90c4dd 1-13
+skills/open-office-skill/references/sop/_meta/统一执行协议.md
+  s_32066414724cce::t_38fcfdeb514337 64-73
+skills/open-office-skill/references/sop/_meta/README.md
+  s_32066414724cce::t_17898d1d03880e 1-9
+skills/open-office-skill/SKILL.md
+  s_32066414724cce::t_71adcd8ec317a1 3,7,11,17,26,30,32,48,57,68,91,93-95,103,106,108,110,119,121
+  s_32066414724cce::t_f15a12499a2d6c 116
+  s_32066414724cce::t_ef5973ec5fe498 9,13,15-16,20-21,24,28,34-38,40,42,44,46,51-52,55,60,63,66,70-72,74,87,89,96-101,107,109,111,114,117,123
+  s_32066414724cce::t_5e861a32e5ac78 76,78-85
+  s_32066414724cce::t_7407ade1b90422 102
+skills/open-office-skill/references/sop/xlsx/精细操作指南.md
+  s_32066414724cce::t_13f6a20efee78a 1-31
+skills/open-office-skill/test/test_v016.py
+  s_32066414724cce::t_44b90f729753c3 95
+  s_32066414724cce::t_93930db061beea 104
+  s_32066414724cce::t_af494f40eecaac 7
+skills/open-office-skill/references/sop/pptx/精细操作指南.md
+  s_32066414724cce::t_5339dbe92c38da 1-32
+README.md
+  s_32066414724cce::t_20d55c7afea0c7 3,11,15,17-18,20,31,35,37,40,42-43,47,49,54,57,59-64,66,68,70-71,76,80,134,140-141,144,146,158,165,171,174-175,178-180,183,185,188,191-192,194,197-198,203,206-210
+  s_32066414724cce::t_f8369e9ae5eba0 9,13,22,24-30,33,73,77-78,81-84,126,137,148,151-153,156,160-163,167,172,176-177,201
+  s_32066414724cce::t_5896a09a948d70 38-39,51,53
+  s_32066414724cce::t_7e053d93cb86c6 41,46,52
+  s_32066414724cce::t_76ba98bbcf8ee0 128,130-133,135
+  s_32066414724cce::t_a084741f52deb5 205
+  s_32066414724cce::t_318ba419e45473 86,88,90-97,99,101,103-115,118-121,124
+  s_32066414724cce::t_3b687eaf4ccd4b 72
+  s_32066414724cce::t_07955a53cac789 74
+  s_32066414724cce::t_1969e2d40df38d 170
+  s_32066414724cce::t_8bd8fa560b904c 173
+skills/open-office-skill/references/sop/pptx/演示重构与美化.md
+  s_32066414724cce::t_6fe1d6e096690a 19,21
+  s_32066414724cce::t_578df0575ec24c 4,18,20,22
+githooks/pre-push
+  s_32066414724cce::t_9816516b0eb871 1-20
+skills/open-office-skill/references/sop/docx/文档审阅与润色.md
+  s_32066414724cce::t_75f133d1f73977 4,23,32-37
+skills/open-office-skill/references/sop/xlsx/README.md
+  s_32066414724cce::t_d2278e400b5ca8 1-13
+skills/open-office-skill/references/sop/scenario/README.md
+  s_32066414724cce::t_e61e504546a61d 1-12
+skills/open-office-skill/test/test_init_adaptive.py
+  s_32066414724cce::t_bf36b53b176558 60-61
+docs/design/scenario-sop-routing.md
+  s_32066414724cce::t_f6a7de53ce34f4 21-33
+skills/open-office-skill/references/sop/docx/README.md
+  s_32066414724cce::t_8ffbd0c377e45f 1-13
+skills/open-office-skill/references/sop/pdf/格式转换与交付.md
+  s_32066414724cce::t_0c50a20bf39e1b 19,21
+  s_32066414724cce::t_7f868d30f90c81 4,16,20,22
+README.en.md
+  s_32066414724cce::t_45ba6f4f633e9c 195-201
+  s_32066414724cce::t_90c8e63b42084e 28-55,150
+skills/open-office-skill/references/sop/_meta/质量检查与局部返修.md
+  s_32066414724cce::t_ba5e34295e388e 34-56
+skills/open-office-skill/scripts/docx/comment.py
+  s_32066414724cce::t_1798c9410be2c9 126-127
+  s_32066414724cce::t_1ad64f155bcf64 1-53,56-125,128-135,137-199
+  s_32066414724cce::t_30ed507f67317e 54-55
+  s_32066414724cce::t_a02089047a1bed 136
+LICENSE
+  s_32066414724cce::t_899dad4516cd4a 3
+skills/open-office-skill/LICENSE
+  s_32066414724cce::t_ddc11c4bf508c0 3
+skills/open-office-skill/references/sop/scenario/从分析制作演示.md
+  s_32066414724cce::t_671fc659b213c6 22,27-29
+skills/open-office-skill/references/sop/scenario/从材料创作文档.md
+  s_32066414724cce::t_93f157b1a9d9fe 22,26-28
+skills/open-office-skill/references/sop/scenario/多源材料整合.md
+  s_32066414724cce::t_8ff1da66245fc5 20
+skills/open-office-skill/references/sop/scenario/数据分析与报告.md
+  s_32066414724cce::t_5f6325ef7b50dc 21-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "35a648300cd2bae9901ecbafcf4f6411f189c396",
+  "prompts": {},
+  "sessions": {
+    "s_32066414724cce": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_ed9bf9273ffeZciL6Rs8mN8G1m",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "changlu <939974883@qq.com>"
+    }
+  }
+}
