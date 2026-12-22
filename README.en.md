@@ -157,7 +157,7 @@ Execute → Validate → Fail? → Local Repair → Validate → Deliver
 | Runtime | offline-first init / runtime + system capability probe / smoke / ready cache |
 | Method | Task Models + U-I-C-P-E-V-D + scenario SOP routing + human-triggered feedback |
 
-See [`references/capabilities.md`](references/capabilities.md) for details.
+See [`references/项目参考.md`](references/项目参考.md) for details.
 
 ## What changed in 0.1.6
 
@@ -197,7 +197,7 @@ Repository-level research, retrospectives and version decisions live under `docs
 - Repository: https://github.com/agentforge-tech/open-office-skill
 - Issues: https://github.com/agentforge-tech/open-office-skill/issues
 - Runtime SOP router: [skills/open-office-skill/references/sop/README.md](skills/open-office-skill/references/sop/README.md)
-- Packaging & release: [references/packaging-release.md](references/packaging-release.md)
+- Packaging & release: [references/项目参考.md](references/项目参考.md)
 
 ## License
 

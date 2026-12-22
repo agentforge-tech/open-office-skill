@@ -28,7 +28,9 @@
 - **局部修改优先（Minimal Change）** —— 先定位再 Patch，不默认整份重建。
 - **质量是独立阶段** —— Content / Data / Structure / Visual 四级契约，**保存成功 ≠ 任务成功**。
 - **Edit/Convert 可验保真** —— 用 `compare_docs.py` 对比前后内容，防止误改。
-- **离线优先 + 内置依赖包** —— 内置 `wheels/any` + `wheels/amd64` + `wheels/arm64`，适配各类沙箱 / 内网 / 无网环境，开箱即用。
+- **离线优先 + 三端内置依赖** —— `wheels/` 按 wheel 平台标签分目录：`any`（纯 Python）、`macos-arm64`、`macos-universal2`（Intel + Apple Silicon 共用一份）、`macos-x86_64`、`win-amd64`（共约 38 MB，控制在 100 MB 预算内），**Python 3.12 + macOS/Windows 可完全离线安装**；其它版本自动走在线安装。
+- **环境自检与引导** —— `--tool quickstart` 一条命令给出当前状态下「最小可执行步骤」；初始化器会自动挑选本机可用解释器、按需降级，无需用户判断。
+- **跨平台开箱即用** —— 解释器 ABI 隔离、Windows `.cmd` / POSIX `.sh` 启动器、LibreOffice `file://` URI 跨平台修正、`soffice`/Pandoc/Poppler 自动探测（含 macOS `.app` 与 Windows `Program Files`），缺工具时只降级不阻断。
 
 ---
 
@@ -56,32 +58,69 @@ python3 bin/package_skills.py --force     # 产物：skills/open-office-skill.zi
 
 ## 🚀 快速开始（初始化 + 冒烟）
 
+**推荐 Python 3.12** —— 内置离线依赖包按 3.12 打包，可完全离线安装。
+3.10/3.11/3.13+ 也能用（走在线安装，约 7 秒）；低于 3.10 不支持。
+
 ```bash
 cd skills/open-office-skill
-python3 auto/init.py
-export PATH="$HOME/.local/bin:$PATH"
-office-run scripts/common/smoke.py
+python3 auto/init.py                    # 离线优先，内置 macOS/Windows/Linux wheel
+export PATH="$HOME/.local/bin:$PATH"    # Windows: set "PATH=%USERPROFILE%\.local\bin;%PATH%"
+office-run scripts/common/smoke.py      # 四格式冒烟
 ```
 
-初始化器离线、多架构自适应，装好依赖并写入 `$HOME/.local/bin` 启动器。
+初始化器会：按**解释器 ABI 隔离 runtime**（避免多版本 Python 混装导致 `lxml` 导入失败）、
+生成跨平台启动器（POSIX `.sh` / Windows `.cmd`）、并做**能力分级**——只缺转换或渲染工具时
+标记 `CORE_READY`，四件套读写照常可用，不会被连带阻断。
 
-## 🛠️ 常用操作示例
+## 🖥️ 统一 CLI（推荐用法）
+
+所有能力通过一个入口调用，`--tool` 选工具，`--params` 传 JSON，输出固定
+`{"ok": true, "tool": "...", "data": {...}, "error": null}`：
 
 ```bash
-# 精细修改（Word / Excel / PPT）
-office-run scripts/docx/edit.py input.docx operations.json output.docx
-office-run scripts/xlsx/edit.py input.xlsx operations.json output.xlsx
-office-run scripts/pptx/edit.py input.pptx operations.json output.pptx
+# 环境体检
+office-python scripts/cli/office_cli.py --tool doctor --params '{}' --pretty
 
-# 插入 Word 批注（不修改正文）
-office-run scripts/docx/comment.py input.docx comments.json output.docx
-office-run scripts/docx/comment.py output.docx --list
+# 查看全部 33 个工具
+office-python scripts/cli/office_cli.py --tool list_tools --params '{}'
 
-# 分析 / 审计 / 交付验证
-office-run scripts/xlsx/analyze.py input.xlsx --output analysis.json
-office-run scripts/pptx/audit.py output.pptx --safe-margin-ratio 0.02
-office-run scripts/quality/verify.py output.pptx --no-blank --max-bottom 0.96
+# Word：创建 → 深度检查 → 精细编辑
+office-python scripts/cli/office_cli.py --tool docx_create  --params '{"spec":{"content":[{"type":"heading","level":1,"text":"报告"},{"type":"paragraph","text":"正文"}]},"output":"a.docx"}'
+office-python scripts/cli/office_cli.py --tool docx_inspect --params '{"input":"a.docx","deep":true}'
+office-python scripts/cli/office_cli.py --tool docx_edit    --params '{"input":"a.docx","operations":[{"op":"append_paragraph","text":"追加"}],"output":"b.docx"}'
+
+# Excel：公式写入 → 数据画像 → 报表格式化
+office-python scripts/cli/office_cli.py --tool xlsx_edit    --params '{"input":"a.xlsx","operations":[{"op":"set_formula","cell":"C2","formula":"=A2+B2"}],"output":"b.xlsx"}'
+office-python scripts/cli/office_cli.py --tool xlsx_analyze --params '{"input":"a.xlsx"}'
+
+# PPT：结构审计 → 文字编辑
+office-python scripts/cli/office_cli.py --tool pptx_audit   --params '{"input":"a.pptx","safe_margin_ratio":0.02}'
+office-python scripts/cli/office_cli.py --tool pptx_edit    --params '{"input":"a.pptx","operations":[{"op":"set_text","slide":0,"shape":0,"text":"新标题"}],"output":"b.pptx"}'
+
+# PDF：水印页码 → 合并 → 断言
+office-python scripts/cli/office_cli.py --tool pdf_stamp   --params '{"input":"a.pdf","output":"b.pdf","page_numbers":true,"watermark":"内部资料"}'
+office-python scripts/cli/office_cli.py --tool check_pdf   --params '{"input":"b.pdf","no_blank":true}'
+
+# 转换与交付验证
+office-python scripts/cli/office_cli.py --tool convert_office --params '{"input":"a.docx","to":"pdf","outdir":"out/"}'
+office-python scripts/cli/office_cli.py --tool verify         --params '{"input":"a.docx","expect_text":"关键结论"}'
 ```
+
+完整命令清单、必填参数与选型要点见
+[`skills/open-office-skill/SKILL.md`](skills/open-office-skill/SKILL.md)。
+
+## 🧪 四件套标准测试集
+
+`docs/测试集/` 提供 30 项端到端用例，覆盖四个 tab 的创建、检查、编辑、转换与质量验证：
+
+```bash
+cd docs/测试集
+office-python run_suite.py            # 全部
+office-python run_suite.py --tab pptx # 单个 tab
+```
+
+用例区分 `PASS / FAIL / SKIP / BLOCKED`，缺系统工具时记为 SKIP 而非 FAIL，并带**内容级断言**
+（读回单元格公式、检查批注部件、校验形状文本），避免“文件生成了但内容没写对”被误判为通过。
 
 ---
 
@@ -205,8 +244,7 @@ python3 bin/package_skills.py --output-dir <目录> --force
 - 仓库：[github.com/agentforge-tech/open-office-skill](https://github.com/agentforge-tech/open-office-skill)
 - 问题反馈 / 建议：GitHub Issues
 - English README：[README.en.md](README.en.md)
-- 能力详情：[references/capabilities.md](references/capabilities.md)
-- 打包与发布：[references/packaging-release.md](references/packaging-release.md)
+- 能力详情与打包发布：[references/项目参考.md](references/项目参考.md)
 - 场景路由（运行时）：[skills/open-office-skill/references/sop/README.md](skills/open-office-skill/references/sop/README.md)
 
 ## License

@@ -2,7 +2,7 @@
 
 `open-office-skill` 的重要版本变化记录于此。
 
-从 `0.1.2` 开始，真实执行证据、复盘和工程决策统一保存在 `docs/iterations/<version>/`。这些内容属于仓库治理资料，永远不会进入 `skills/` 运行时 Skill 包。
+版本历史、设计思路与迭代时间线统一汇总在 [`docs/项目演进史.md`](docs/项目演进史.md)。这些内容属于仓库治理资料，永远不会进入 `skills/` 运行时 Skill 包。
 
 [中文](CHANGELOG.zh-CN.md) | [English](CHANGELOG.md)
 
@@ -17,7 +17,6 @@
 - `common/render_cache.py`：PDF 按 source hash + DPI 的渲染缓存。
 - `common/cli.py`：新 Tool 的渐进式 JSON Envelope。
 - `test/test_v016.py`：0.1.6 新增/修改 Tool 的 7 项直接回归测试。
-- `docs/iterations/0.1.6/` 与 `docs/versions/0.1.6.md`。
 
 ### 增强
 
@@ -41,7 +40,6 @@
 - 历史回归累计：52 个自动化测试全部通过。
 - DOCX/PPTX/XLSX/PDF Smoke：`all_ok=true`。
 
-详细迭代：[`docs/iterations/0.1.6/0.1.6.md`](docs/iterations/0.1.6/0.1.6.md)。
 
 ## 0.1.5 - 2026-08-22
 
@@ -51,7 +49,6 @@
 - DOCX 通用原子能力：固定表格 grid 布局、CJK 字体映射、Section 控制、Header/Footer、实时 PAGE 字段、字符单位首行缩进。
 - `quality/check_pdf.py --bbox-margin` 可选文本边界断言。
 - `test/test_v015.py`，对本版本每个修改 Tool 提供针对性回归测试。
-- 补齐 `docs/versions/0.1.2` ~ `0.1.5` 版本摘要与 0.1.5 迭代记录。
 
 ### 变更
 
@@ -67,7 +64,6 @@
 - 不新增固定“乱排版文档修复模板”。
 - 暂不新增目录页码回填专用 Tool，继续作为 SOP 观察项。
 
-详细迭代：[`docs/iterations/0.1.5/0.1.5.md`](docs/iterations/0.1.5/0.1.5.md)。
 
 ## 0.1.4 - 2026-08-22
 
@@ -78,9 +74,6 @@
 - Skill 内新增 `references/sop/office-unified-execution-protocol.md`。
 - 新增 Content / Data / Structure / Visual 四级质量契约。
 - Workflow 新增 Shared Facts 方法，保证跨 XLSX/DOCX/PPTX/PDF 的指标、单位、时间范围、来源和结论一致。
-- 新增 `docs/design/office-task-model-and-execution-protocol.md`。
-- 将完整市场调研报告归档至 `docs/research/office-market-scenarios-and-sop-research-2026-08-22.md`。
-- 新增 `docs/iterations/0.1.4/retrospective.md` 和 `docs/iterations/0.1.4/0.1.4.md`。
 - README / CHANGELOG 增加中英文双版本。
 
 ### 优化
@@ -97,7 +90,6 @@
 - 不删除 0.1.3 的任何 Office Engine 脚本；本版本主要升级 Agent 的理解、分类、规划、SOP 路由与验证方法论。
 - 暂不引入重型 Office Orchestrator，继续以 `SKILL.md + Scenario SOP Router` 作为轻量协调层。
 
-详细记录：[`docs/iterations/0.1.4/0.1.4.md`](docs/iterations/0.1.4/0.1.4.md)。
 
 ## 0.1.3 - 2026-08-22
 
@@ -106,7 +98,6 @@
 - 新增“从材料创作文档” SOP；
 - 新增“多源材料整合” SOP；
 - 新增“Office 质量检查与局部返修”通用辅助 SOP；
-- 新增 `docs/design/scenario-sop-routing.md`；
 - 新增 0.1.3 迭代复盘与落地记录。
 
 ### 优化

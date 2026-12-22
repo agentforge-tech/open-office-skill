@@ -4,7 +4,7 @@
 
 All notable changes to `open-office-skill` are recorded here.
 
-From `0.1.2`, detailed iteration evidence and engineering decisions are stored under `docs/iterations/<version>/`. Iteration records are repository-level artifacts and are never stored inside `skills/`.
+Version history, design rationale and iteration timeline are consolidated into [`docs/项目演进史.md`](docs/项目演进史.md). These records are repository-level artifacts and are never stored inside `skills/`.
 
 ## 0.1.6 - 2026-08-23
 
@@ -40,7 +40,6 @@ From `0.1.2`, detailed iteration evidence and engineering decisions are stored u
 - Total automated regression suite: 52 passing tests.
 - Four-format Smoke: `all_ok=true`.
 
-See [`docs/iterations/0.1.6/0.1.6.md`](docs/iterations/0.1.6/0.1.6.md).
 
 ## 0.1.5 - 2026-08-22
 
@@ -50,7 +49,6 @@ See [`docs/iterations/0.1.6/0.1.6.md`](docs/iterations/0.1.6/0.1.6.md).
 - Added reusable DOCX primitives for fixed table layout, CJK font mapping, section control, header/footer text, live PAGE fields and character-unit first-line indentation.
 - Added optional `--bbox-margin` text-boundary assertions to `quality/check_pdf.py`.
 - Added `test/test_v015.py` with targeted regression tests for every Tool changed in this release.
-- Added complete `docs/versions/0.1.2` through `0.1.5` summaries and the 0.1.5 iteration record.
 
 ### Changed
 
@@ -66,7 +64,6 @@ See [`docs/iterations/0.1.6/0.1.6.md`](docs/iterations/0.1.6/0.1.6.md).
 - No fixed messy-document repair template.
 - No dedicated TOC page-number backfill Tool yet; it remains an SOP observation item pending repeated evidence.
 
-Detailed iteration: [`docs/iterations/0.1.5/0.1.5.md`](docs/iterations/0.1.5/0.1.5.md).
 
 ## 0.1.4 - 2026-08-22
 
@@ -77,9 +74,6 @@ Detailed iteration: [`docs/iterations/0.1.5/0.1.5.md`](docs/iterations/0.1.5/0.1
 - Added `references/sop/office-unified-execution-protocol.md` to the runtime Skill.
 - Added a four-dimensional validation contract: Content / Data / Structure / Visual.
 - Added Workflow Shared Facts guidance for cross-file metric, source, time-range and conclusion consistency.
-- Added `docs/design/office-task-model-and-execution-protocol.md`.
-- Archived the complete market research report under `docs/research/office-market-scenarios-and-sop-research-2026-08-22.md`.
-- Added `docs/iterations/0.1.4/retrospective.md` and `docs/iterations/0.1.4/0.1.4.md`.
 - Added bilingual root documentation: `README.md` (Chinese), `README.en.md` (English), `CHANGELOG.md` (English), `CHANGELOG.zh-CN.md` (Chinese).
 
 ### Changed
@@ -96,7 +90,6 @@ Detailed iteration: [`docs/iterations/0.1.5/0.1.5.md`](docs/iterations/0.1.5/0.1
 - No 0.1.3 Office Engine script was removed. This release changes the reasoning/routing/validation methodology while preserving the existing DOCX/XLSX/PPTX/PDF/conversion/runtime/quality engine.
 - No heavy Office Orchestrator was introduced; `SKILL.md + Scenario SOP routing` remains the lightweight orchestration layer.
 
-Detailed iteration: [`docs/iterations/0.1.4/0.1.4.md`](docs/iterations/0.1.4/0.1.4.md).
 
 ## 0.1.3 - 2026-08-22
 
@@ -105,8 +98,6 @@ Detailed iteration: [`docs/iterations/0.1.4/0.1.4.md`](docs/iterations/0.1.4/0.1
 - Added `document-creation-from-materials.md` for creating Word deliverables from source material without fixed report templates.
 - Added `multi-source-material-integration.md` for combining heterogeneous Office/PDF/image sources by semantics rather than file order.
 - Added `office-quality-and-local-repair.md` as a reusable companion SOP for structure/data/render checks and precise repair.
-- Added `docs/design/scenario-sop-routing.md`.
-- Added `docs/iterations/0.1.3/retrospective.md` and `docs/iterations/0.1.3/0.1.3.md`.
 
 ### Changed
 
@@ -122,7 +113,6 @@ Detailed iteration: [`docs/iterations/0.1.4/0.1.4.md`](docs/iterations/0.1.4/0.1
 
 - No existing DOCX/XLSX/PPTX/PDF atomic, analysis, conversion, runtime or quality capability was removed. SOP consolidation changes routing only, not capability coverage.
 
-Detailed iteration: [`docs/iterations/0.1.3/0.1.3.md`](docs/iterations/0.1.3/0.1.3.md).
 
 ## 0.1.2 - 2026-08-22
 
@@ -135,7 +125,6 @@ Detailed iteration: [`docs/iterations/0.1.3/0.1.3.md`](docs/iterations/0.1.3/0.1
 - Added `scripts/common/layout.py` as a heuristic layout planning helper.
 - Added `references/sop/analysis-to-presentation.md` for the real-world “analysis → presentation” workflow without fixed slide templates.
 - Added `bin/start_iteration.py` to scaffold the next repository-level iteration folder using the project rollover rule (`0.1.9 → 0.2.0`).
-- Added `docs/iterations/0.1.2/retrospective.md` and `docs/iterations/0.1.2/0.1.2.md`.
 - Added `test/test_v012.py` for PPTX primitive creation, XLSX profiling, PPTX bounds audit and layout estimation.
 
 ### Changed
@@ -153,7 +142,6 @@ Detailed iteration: [`docs/iterations/0.1.3/0.1.3.md`](docs/iterations/0.1.3/0.1
 
 These were intentionally rejected or generalized to preserve the project philosophy: composable atomic capabilities + real-world SOPs instead of fixed templates.
 
-Detailed iteration: [`docs/iterations/0.1.2/0.1.2.md`](docs/iterations/0.1.2/0.1.2.md).
 
 ## 0.1.1 - 2026-08-22
 
@@ -164,17 +152,14 @@ Detailed iteration: [`docs/iterations/0.1.2/0.1.2.md`](docs/iterations/0.1.2/0.1
 - Added `scripts/pptx/edit.py` for text, typography, shape geometry, text boxes, images and slide-level edits.
 - Added real-world Office scenario SOPs.
 - Added a human-triggered `skill-feedback-and-improvement.md` meta SOP.
-- Added project-level version history under `docs/versions/`.
 
 ### Changed
 
 - Unified project + Skill version line to `0.1.x`.
 - Repositioned the project around fine-grained Office operations + real-world SOPs + quality loop.
 
-Detailed report: [`docs/versions/0.1.1.md`](docs/versions/0.1.1.md).
 
 ## 0.1.0 - 2026-08-22
 
 Initial open-source baseline with DOCX/PPTX/XLSX/PDF creation and inspection, formatting, conversion/rendering, offline-first initialization, runtime probing, smoke tests, PDF machine assertions and ready-cache optimization.
 
-Baseline record: [`docs/versions/0.1.0.md`](docs/versions/0.1.0.md).

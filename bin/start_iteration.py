@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+"""开启下一次版本迭代记录。
+
+历史文档已合并为 `docs/项目演进史.md` 单篇。本脚本不再创建 `docs/iterations/` 目录，
+而是在演进史中追加一节待填写的迭代模板，保持仓库是「单篇历史 + 当前迭代」的结构。
+
+用法：
+    python3 bin/start_iteration.py                # 按 VERSION 推算下一版本
+    python3 bin/start_iteration.py --from-version 0.2.0
+    python3 bin/start_iteration.py --dry-run      # 只看结果不写文件
+"""
 from __future__ import annotations
 
 import argparse
@@ -7,10 +17,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION_FILE = ROOT / "VERSION"
-ITERATIONS_DIR = ROOT / "docs" / "iterations"
+HISTORY = ROOT / "docs" / "项目演进史.md"
+SECTION_TITLE = "## 七、迭代记录（按需追加）"
 
 
 def next_version(version: str) -> str:
+    """按项目约定推进版本：第三位到 9 后进位到次版本。"""
     m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", version.strip())
     if not m:
         raise ValueError(f"unsupported version: {version!r}; expected x.y.z")
@@ -26,40 +38,74 @@ def next_version(version: str) -> str:
     return f"{major}.{minor}.{patch}"
 
 
-def scaffold(version: str, force: bool = False) -> Path:
-    target = ITERATIONS_DIR / version
-    target.mkdir(parents=True, exist_ok=True)
-    retrospective = target / "retrospective.md"
-    version_doc = target / f"{version}.md"
-    if force or not retrospective.exists():
-        retrospective.write_text(
-            f"# open-office-skill {version} 迭代复盘\n\n"
-            "> 基于真实 Agent 任务执行上下文记录问题、证据与反馈。\n\n"
-            "## 一、真实任务与目标\n\n## 二、Task Model 与实际执行链路\n\n## 三、Failure Stage 与问题证据\n\n## 四、映射现有核心 SOP\n\n## 五、人为反馈\n\n",
-            encoding="utf-8",
-        )
-    if force or not version_doc.exists():
-        version_doc.write_text(
-            f"# open-office-skill {version} 优化与落地记录\n\n"
-            "> 以 README 核心理念为判断准则：优先沉淀可组合原子能力、真实场景 SOP 与可验证质量能力，拒绝把单次任务固化为固定模板。\n\n"
-            "## 一、版本目标\n\n## 二、复盘结论审查（含质疑）\n\n## 三、Task Model / Failure Stage 与现有 SOP 映射\n\n## 四、本次采纳的优化\n\n## 五、本次明确不采纳 / 继续观察\n\n## 六、能力完整性检查\n\n## 七、代码与文档改动\n\n## 八、验收结果\n\n## 九、下一步观察项\n\n",
-            encoding="utf-8",
-        )
-    return target
+def build_section(version: str) -> str:
+    """生成待填写的迭代小节（事实与判断分离，沿用原有治理习惯）。"""
+    return f"""
+### {version}
+
+> 状态：进行中 ｜ 创建时间：{{DATE}}
+
+**事实与证据（发生了什么）**
+
+- 真实任务：
+- 执行链路：
+- 失败/临时代码/重复操作：
+- 人工反馈：
+
+**工程判断（是否沉淀、沉淀到哪一层）**
+
+| 候选改进 | 归属 | 决策 | 理由 |
+| --- | --- | --- | --- |
+| | Atomic / SOP / Quality / Runtime / Docs / Harness | 采纳 / 观察 / 拒绝 | |
+
+**改动与验收**
+
+- 代码改动：
+- 针对性测试：
+- 实际结果：
+"""
 
 
-def main():
-    p = argparse.ArgumentParser(description="Create the next repository-level iteration folder under docs/iterations/.")
+def ensure_anchor(text: str) -> str:
+    """确保演进史中有追加锚点小节。"""
+    if SECTION_TITLE in text:
+        return text
+    return text.rstrip() + f"\n\n---\n\n{SECTION_TITLE}\n"
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description="Append the next iteration section to docs/项目演进史.md.")
     p.add_argument("--from-version", default=None, help="defaults to repository VERSION")
-    p.add_argument("--force", action="store_true")
+    p.add_argument("--dry-run", action="store_true", help="print the section without writing")
     args = p.parse_args()
-    current = args.from_version or VERSION_FILE.read_text(encoding="utf-8").strip()
+
+    current = (args.from_version or VERSION_FILE.read_text(encoding="utf-8")).strip()
     nxt = next_version(current)
-    target = scaffold(nxt, args.force)
-    print(f"current={current}")
-    print(f"next={nxt}")
-    print(target)
+
+    if not HISTORY.is_file():
+        print(f"[ERROR] 历史文档不存在：{HISTORY}")
+        return 2
+
+    text = HISTORY.read_text(encoding="utf-8")
+    if f"### {nxt}" in text:
+        print(f"[SKIP] {nxt} 已在演进史中，未重复追加")
+        return 0
+
+    from datetime import date
+    section = build_section(nxt).replace("{DATE}", date.today().isoformat())
+    updated = ensure_anchor(text).rstrip() + "\n" + section
+
+    if args.dry_run:
+        print(f"[DRY-RUN] current={current} next={nxt}")
+        print(section)
+        return 0
+
+    HISTORY.write_text(updated, encoding="utf-8")
+    print(f"[OK] current={current} next={nxt}")
+    print(f"[OK] 已追加到 {HISTORY}")
+    print("[NEXT] 填写该小节；完成后把 VERSION 更新为 " + nxt)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

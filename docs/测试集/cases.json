@@ -1,0 +1,877 @@
+{
+  "name": "open-office-skill 四件套标准测试集",
+  "version": "1.0.0",
+  "description": "覆盖 DOCX / XLSX / PPTX / PDF 四个 tab 的创建、检查、精细编辑、格式化、质量验证与跨格式转换。所有用例只依赖 office_cli.py 的统一 --tool/--params 接口，不直接调用底层脚本。",
+  "tabs": [
+    "docx",
+    "xlsx",
+    "pptx",
+    "pdf"
+  ],
+  "cases": [
+    {
+      "id": "docx-01-create",
+      "tab": "docx",
+      "title": "从 spec 创建 Word 文档（含标题/段落/列表/表格）",
+      "tool": "docx_create",
+      "params": {
+        "spec": {
+          "body_font": "Noto Sans CJK SC",
+          "body_size": 10.5,
+          "content": [
+            {
+              "type": "heading",
+              "level": 1,
+              "text": "季度经营分析报告"
+            },
+            {
+              "type": "paragraph",
+              "text": "本报告汇总 2026 年第三季度核心经营指标，数据来源为财务系统导出。"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "text": "一、核心结论"
+            },
+            {
+              "type": "bullet",
+              "text": "营业收入同比增长 18.4%，超额完成季度目标"
+            },
+            {
+              "type": "bullet",
+              "text": "付费客户数净增 1,240 家，续约率 92.1%"
+            },
+            {
+              "type": "table",
+              "rows": [
+                [
+                  "指标",
+                  "本期",
+                  "同比"
+                ],
+                [
+                  "营业收入（万元）",
+                  "8,642",
+                  "+18.4%"
+                ],
+                [
+                  "付费客户数",
+                  "12,480",
+                  "+11.0%"
+                ],
+                [
+                  "续约率",
+                  "92.1%",
+                  "+1.8pp"
+                ]
+              ]
+            }
+          ]
+        },
+        "output": "{out}/report.docx"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/report.docx"
+        ]
+      }
+    },
+    {
+      "id": "docx-02-inspect-deep",
+      "tab": "docx",
+      "title": "深度结构检查（段落/表格/分节/页眉页脚）",
+      "tool": "docx_inspect",
+      "params": {
+        "input": "{out}/report.docx",
+        "deep": true
+      },
+      "expect": {
+        "ok": true,
+        "data_has": [
+          "paragraphs"
+        ]
+      },
+      "depends_on": [
+        "docx-01-create"
+      ]
+    },
+    {
+      "id": "docx-03-edit",
+      "tab": "docx",
+      "title": "精细编辑：追加段落并修改对齐方式",
+      "tool": "docx_edit",
+      "params": {
+        "input": "{out}/report.docx",
+        "operations": [
+          {
+            "op": "append_paragraph",
+            "text": "附注：本报告数据经财务部复核。"
+          },
+          {
+            "op": "append_heading",
+            "text": "二、下季度展望",
+            "level": 2
+          }
+        ],
+        "output": "{out}/report-edited.docx"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/report-edited.docx"
+        ]
+      },
+      "depends_on": [
+        "docx-01-create"
+      ]
+    },
+    {
+      "id": "docx-04-replace",
+      "tab": "docx",
+      "title": "文本批量替换",
+      "tool": "docx_replace",
+      "params": {
+        "input": "{out}/report-edited.docx",
+        "output": "{out}/report-replaced.docx",
+        "old": "季度经营分析报告",
+        "new": "季度经营分析报告（终版）"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/report-replaced.docx"
+        ]
+      },
+      "depends_on": [
+        "docx-03-edit"
+      ]
+    },
+    {
+      "id": "docx-05-format",
+      "tab": "docx",
+      "title": "全局版式规范化（字体/字号/页边距）",
+      "tool": "docx_format",
+      "params": {
+        "input": "{out}/report-replaced.docx",
+        "output": "{out}/report-formatted.docx",
+        "body_size": 11,
+        "margin_cm": 2.5
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/report-formatted.docx"
+        ]
+      },
+      "depends_on": [
+        "docx-04-replace"
+      ]
+    },
+    {
+      "id": "docx-06-retype",
+      "tab": "docx",
+      "title": "段落角色重映射（dry-run 先预览）",
+      "tool": "docx_retype",
+      "params": {
+        "input": "{out}/report-formatted.docx",
+        "rules": [
+          {
+            "match": {
+              "contains": "下季度展望"
+            },
+            "set": {
+              "style": "Heading 2"
+            }
+          }
+        ],
+        "dry_run": true
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "docx-05-format"
+      ]
+    },
+    {
+      "id": "docx-07-comment",
+      "tab": "docx",
+      "title": "插入审阅批注",
+      "tool": "docx_comment",
+      "params": {
+        "input": "{out}/report-formatted.docx",
+        "spec": {
+          "author": "Reviewer",
+          "comments": [
+            {
+              "paragraph_match": {
+                "contains": "营业收入同比增长"
+              },
+              "text": "请补充计算口径说明。"
+            }
+          ]
+        },
+        "output": "{out}/report-commented.docx"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/report-commented.docx"
+        ],
+        "verify": [
+          {
+            "kind": "docx_has_comments",
+            "file": "{out}/report-commented.docx"
+          }
+        ]
+      },
+      "depends_on": [
+        "docx-05-format"
+      ]
+    },
+    {
+      "id": "docx-08-layout-consistency",
+      "tab": "docx",
+      "title": "排版一致性审计（同 Style 漂移检查）",
+      "tool": "layout_consistency",
+      "params": {
+        "input": "{out}/report-formatted.docx"
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "docx-05-format"
+      ]
+    },
+    {
+      "id": "xlsx-01-create",
+      "tab": "xlsx",
+      "title": "从 JSON 数据创建工作簿",
+      "tool": "xlsx_create",
+      "params": {
+        "input": {
+          "rows": [
+            [
+              "月份",
+              "营业收入",
+              "成本",
+              "利润"
+            ],
+            [
+              "2026-07",
+              2680000,
+              1740000,
+              940000
+            ],
+            [
+              "2026-08",
+              2910000,
+              1810000,
+              1100000
+            ],
+            [
+              "2026-09",
+              3052000,
+              1880000,
+              1172000
+            ],
+            [
+              "2026-10",
+              3120000,
+              1910000,
+              1210000
+            ]
+          ]
+        },
+        "output": "{out}/finance.xlsx",
+        "sheet": "经营数据"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/finance.xlsx"
+        ]
+      },
+      "note": "xlsx_create 的 input 为 CSV/JSON 文件路径；此处由执行器落盘"
+    },
+    {
+      "id": "xlsx-02-inspect",
+      "tab": "xlsx",
+      "title": "工作簿结构检查",
+      "tool": "xlsx_inspect",
+      "params": {
+        "input": "{out}/finance.xlsx"
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "xlsx-01-create"
+      ]
+    },
+    {
+      "id": "xlsx-03-analyze",
+      "tab": "xlsx",
+      "title": "通用数据画像分析",
+      "tool": "xlsx_analyze",
+      "params": {
+        "input": "{out}/finance.xlsx",
+        "max_categories": 8
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "xlsx-01-create"
+      ]
+    },
+    {
+      "id": "xlsx-04-edit",
+      "tab": "xlsx",
+      "title": "精细编辑：写入公式并新增汇总行",
+      "tool": "xlsx_edit",
+      "params": {
+        "input": "{out}/finance.xlsx",
+        "operations": [
+          {
+            "op": "set_cell",
+            "cell": "E1",
+            "value": "利润率"
+          },
+          {
+            "op": "set_formula",
+            "cell": "E2",
+            "formula": "=IFERROR(D2/B2,\"\")",
+            "number_format": "0.0%"
+          },
+          {
+            "op": "set_formula",
+            "cell": "E3",
+            "formula": "=IFERROR(D3/B3,\"\")",
+            "number_format": "0.0%"
+          },
+          {
+            "op": "set_formula",
+            "cell": "E4",
+            "formula": "=IFERROR(D4/B4,\"\")",
+            "number_format": "0.0%"
+          },
+          {
+            "op": "set_formula",
+            "cell": "E5",
+            "formula": "=IFERROR(D5/B5,\"\")",
+            "number_format": "0.0%"
+          },
+          {
+            "op": "set_cell",
+            "cell": "A6",
+            "value": "合计"
+          },
+          {
+            "op": "set_formula",
+            "cell": "B6",
+            "formula": "=SUM(B2:B5)"
+          },
+          {
+            "op": "set_formula",
+            "cell": "C6",
+            "formula": "=SUM(C2:C5)"
+          },
+          {
+            "op": "set_formula",
+            "cell": "D6",
+            "formula": "=SUM(D2:D5)"
+          },
+          {
+            "op": "freeze_panes",
+            "cell": "A2"
+          }
+        ],
+        "output": "{out}/finance-edited.xlsx"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/finance-edited.xlsx"
+        ],
+        "verify": [
+          {
+            "kind": "xlsx_cell",
+            "file": "{out}/finance-edited.xlsx",
+            "sheet": "经营数据",
+            "cell": "E2",
+            "equals": "=IFERROR(D2/B2,\"\")"
+          },
+          {
+            "kind": "xlsx_cell",
+            "file": "{out}/finance-edited.xlsx",
+            "sheet": "经营数据",
+            "cell": "B6",
+            "equals": "=SUM(B2:B5)"
+          },
+          {
+            "kind": "xlsx_cell",
+            "file": "{out}/finance-edited.xlsx",
+            "sheet": "经营数据",
+            "cell": "A6",
+            "equals": "合计"
+          }
+        ]
+      },
+      "depends_on": [
+        "xlsx-01-create"
+      ]
+    },
+    {
+      "id": "xlsx-05-format",
+      "tab": "xlsx",
+      "title": "报表化格式化（表头/冻结窗格）",
+      "tool": "xlsx_format",
+      "params": {
+        "input": "{out}/finance-edited.xlsx",
+        "output": "{out}/finance-formatted.xlsx",
+        "header_row": 1,
+        "freeze": "A2"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/finance-formatted.xlsx"
+        ]
+      },
+      "depends_on": [
+        "xlsx-04-edit"
+      ]
+    },
+    {
+      "id": "pptx-01-create",
+      "tab": "pptx",
+      "title": "从 spec 创建演示文稿（标题+要点）",
+      "tool": "pptx_create",
+      "params": {
+        "spec": {
+          "slides": [
+            {
+              "title": "2026 Q3 经营汇报",
+              "bullets": [
+                "营业收入 8,642 万元",
+                "付费客户 12,480 家",
+                "续约率 92.1%"
+              ]
+            },
+            {
+              "title": "收入结构",
+              "bullets": [
+                "订阅收入占比 76%",
+                "增值服务占比 24%"
+              ]
+            },
+            {
+              "title": "下季度重点",
+              "bullets": [
+                "提升续约率至 94%",
+                "拓展中大型客户",
+                "优化交付成本"
+              ]
+            }
+          ]
+        },
+        "output": "{out}/deck.pptx"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/deck.pptx"
+        ]
+      }
+    },
+    {
+      "id": "pptx-02-inspect",
+      "tab": "pptx",
+      "title": "演示结构检查",
+      "tool": "pptx_inspect",
+      "params": {
+        "input": "{out}/deck.pptx"
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "pptx-01-create"
+      ]
+    },
+    {
+      "id": "pptx-03-audit",
+      "tab": "pptx",
+      "title": "结构审计（越界/安全边距/重叠）",
+      "tool": "pptx_audit",
+      "params": {
+        "input": "{out}/deck.pptx",
+        "safe_margin_ratio": 0.02
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "pptx-01-create"
+      ]
+    },
+    {
+      "id": "pptx-04-edit",
+      "tab": "pptx",
+      "title": "精细编辑：修改文字与字号",
+      "tool": "pptx_edit",
+      "params": {
+        "input": "{out}/deck.pptx",
+        "operations": [
+          {
+            "op": "set_text",
+            "slide": 0,
+            "shape": 0,
+            "text": "2026 Q3 经营汇报（董事会版）"
+          }
+        ],
+        "output": "{out}/deck-edited.pptx"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/deck-edited.pptx"
+        ],
+        "verify": [
+          {
+            "kind": "pptx_shape_text",
+            "file": "{out}/deck-edited.pptx",
+            "slide": 0,
+            "shape": 0,
+            "contains": "董事会版"
+          }
+        ]
+      },
+      "depends_on": [
+        "pptx-01-create"
+      ]
+    },
+    {
+      "id": "pptx-05-format",
+      "tab": "pptx",
+      "title": "字体规范化（保留形状几何）",
+      "tool": "pptx_format",
+      "params": {
+        "input": "{out}/deck-edited.pptx",
+        "output": "{out}/deck-formatted.pptx",
+        "title_size": 30,
+        "body_size": 18
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/deck-formatted.pptx"
+        ]
+      },
+      "depends_on": [
+        "pptx-04-edit"
+      ]
+    },
+    {
+      "id": "pdf-01-create",
+      "tab": "pdf",
+      "title": "从 spec 创建 PDF（中文）",
+      "tool": "pdf_create",
+      "params": {
+        "spec": {
+          "pages": [
+            {
+              "title": "经营分析摘要",
+              "lines": [
+                "营业收入 8,642 万元，同比增长 18.4%",
+                "付费客户 12,480 家",
+                "续约率 92.1%"
+              ]
+            },
+            {
+              "title": "风险提示",
+              "lines": [
+                "大客户集中度偏高",
+                "交付成本环比上升 3.2%"
+              ]
+            }
+          ]
+        },
+        "output": "{out}/summary.pdf"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/summary.pdf"
+        ]
+      }
+    },
+    {
+      "id": "pdf-02-inspect",
+      "tab": "pdf",
+      "title": "PDF 结构与文本检查",
+      "tool": "pdf_inspect",
+      "params": {
+        "input": "{out}/summary.pdf"
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "pdf-01-create"
+      ]
+    },
+    {
+      "id": "pdf-03-stamp",
+      "tab": "pdf",
+      "title": "添加页码与水印",
+      "tool": "pdf_stamp",
+      "params": {
+        "input": "{out}/summary.pdf",
+        "output": "{out}/summary-stamped.pdf",
+        "page_numbers": true,
+        "watermark": "内部资料"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/summary-stamped.pdf"
+        ]
+      },
+      "depends_on": [
+        "pdf-01-create"
+      ]
+    },
+    {
+      "id": "pdf-04-merge",
+      "tab": "pdf",
+      "title": "合并多个 PDF",
+      "tool": "pdf_merge",
+      "params": {
+        "output": "{out}/merged.pdf",
+        "inputs": [
+          "{out}/summary.pdf",
+          "{out}/summary-stamped.pdf"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/merged.pdf"
+        ]
+      },
+      "depends_on": [
+        "pdf-01-create",
+        "pdf-03-stamp"
+      ]
+    },
+    {
+      "id": "pdf-05-split",
+      "tab": "pdf",
+      "title": "拆分 PDF 为单页",
+      "tool": "pdf_split",
+      "params": {
+        "input": "{out}/merged.pdf",
+        "outdir": "{out}/split"
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "pdf-04-merge"
+      ]
+    },
+    {
+      "id": "pdf-06-check",
+      "tab": "pdf",
+      "title": "PDF 交付断言（页数/关键文本/无空白页）",
+      "tool": "check_pdf",
+      "params": {
+        "input": "{out}/summary.pdf",
+        "expect_pages": 2,
+        "no_blank": true,
+        "min_chars": 5
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "pdf-01-create"
+      ]
+    },
+    {
+      "id": "conv-01-docx-to-pdf",
+      "tab": "docx",
+      "title": "转换：DOCX → PDF（LibreOffice）",
+      "tool": "convert_office",
+      "params": {
+        "input": "{out}/report-formatted.docx",
+        "to": "pdf",
+        "outdir": "{out}/conv"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/conv/report-formatted.pdf"
+        ]
+      },
+      "depends_on": [
+        "docx-05-format"
+      ],
+      "needs": [
+        "soffice"
+      ]
+    },
+    {
+      "id": "conv-02-pptx-to-pdf",
+      "tab": "pptx",
+      "title": "转换：PPTX → PDF（LibreOffice）",
+      "tool": "convert_office",
+      "params": {
+        "input": "{out}/deck-formatted.pptx",
+        "to": "pdf",
+        "outdir": "{out}/conv"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/conv/deck-formatted.pdf"
+        ]
+      },
+      "depends_on": [
+        "pptx-05-format"
+      ],
+      "needs": [
+        "soffice"
+      ]
+    },
+    {
+      "id": "conv-03-xlsx-to-pdf",
+      "tab": "xlsx",
+      "title": "转换：XLSX → PDF（LibreOffice）",
+      "tool": "convert_office",
+      "params": {
+        "input": "{out}/finance-formatted.xlsx",
+        "to": "pdf",
+        "outdir": "{out}/conv"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/conv/finance-formatted.pdf"
+        ]
+      },
+      "depends_on": [
+        "xlsx-05-format"
+      ],
+      "needs": [
+        "soffice"
+      ]
+    },
+    {
+      "id": "conv-04-conflict-suffix",
+      "tab": "docx",
+      "title": "转换防覆盖：同名输出自动加来源后缀",
+      "tool": "convert_office",
+      "params": {
+        "input": "{out}/report-formatted.docx",
+        "to": "pdf",
+        "outdir": "{out}/conv2",
+        "on_conflict": "suffix-source"
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "conv-01-docx-to-pdf"
+      ],
+      "needs": [
+        "soffice"
+      ]
+    },
+    {
+      "id": "conv-05-pandoc",
+      "tab": "docx",
+      "title": "转换：Pandoc 语义转换（DOCX → Markdown）",
+      "tool": "convert_pandoc",
+      "params": {
+        "input": "{out}/report-formatted.docx",
+        "output": "{out}/report.md"
+      },
+      "expect": {
+        "ok": true,
+        "files": [
+          "{out}/report.md"
+        ]
+      },
+      "depends_on": [
+        "docx-05-format"
+      ],
+      "needs": [
+        "pandoc"
+      ]
+    },
+    {
+      "id": "verify-01-docx",
+      "tab": "docx",
+      "title": "交付验证：DOCX 转换+渲染+边界审计",
+      "tool": "verify",
+      "params": {
+        "input": "{out}/report-formatted.docx",
+        "expect_text": "季度经营分析",
+        "no_blank": true
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "docx-05-format"
+      ],
+      "needs": [
+        "soffice",
+        "pdftoppm"
+      ]
+    },
+    {
+      "id": "verify-02-pptx",
+      "tab": "pptx",
+      "title": "交付验证：PPTX 结构+渲染审计",
+      "tool": "verify",
+      "params": {
+        "input": "{out}/deck-formatted.pptx",
+        "no_blank": true
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "pptx-05-format"
+      ],
+      "needs": [
+        "soffice",
+        "pdftoppm"
+      ]
+    },
+    {
+      "id": "verify-03-compare",
+      "tab": "docx",
+      "title": "内容保真比较：格式规范化前后",
+      "tool": "compare_docs",
+      "params": {
+        "source": "{out}/report-replaced.docx",
+        "target": "{out}/report-formatted.docx",
+        "min_similarity": 0.95
+      },
+      "expect": {
+        "ok": true
+      },
+      "depends_on": [
+        "docx-04-replace",
+        "docx-05-format"
+      ]
+    }
+  ]
+}
