@@ -23,11 +23,18 @@ from pathlib import Path
 # 将脚本自身目录与 cwd 移出 sys.path，避免遮蔽标准库模块（如 inspect）
 _self_dir = str(Path(__file__).resolve().parent)
 sys.path = [p for p in sys.path if p not in ("", _self_dir)]
-# 若通过 office-python 启动，runtime 已注入；这里再兜底一次（相对 skill 根定位）
+# 若通过 office-python 启动，runtime 已注入；这里按解释器 ABI 兜底注入
 _skill_root = Path(__file__).resolve().parents[2]
-_runtime = Path.home() / ".sandbox-agent" / "runtime" / "open-office-skill" / "python"
-if _runtime.is_dir() and str(_runtime) not in sys.path:
-    sys.path.insert(0, str(_runtime))
+sys.path.insert(0, str(_skill_root / "scripts" / "common"))
+from platform_support import runtime_abi_compatible, runtime_base, runtime_target  # noqa: E402
+
+# 旧共享目录可能含其它 ABI 的 C 扩展，仅在兼容时才注入
+for _cand in (runtime_target(), runtime_base() / "python"):
+    if not _cand.is_dir() or str(_cand) in sys.path:
+        continue
+    if _cand.name == "python" and not runtime_abi_compatible(_cand):
+        continue
+    sys.path.insert(0, str(_cand))
 
 
 def _tmpdir() -> Path:

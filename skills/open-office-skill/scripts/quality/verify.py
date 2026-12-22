@@ -13,7 +13,7 @@ _self_dir = str(Path(__file__).resolve().parent)
 sys.path = [p for p in sys.path if p not in ("", _self_dir)]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.render_cache import render_pdf_cached  # noqa: E402
-from common.runtime import RUNTIME_PYTHON, require_command  # noqa: F401,E402
+from common.runtime import RUNTIME_PYTHON, libreoffice_profile_arg, require_command  # noqa: F401,E402
 from pypdf import PdfReader  # noqa: E402
 
 import importlib.util
@@ -34,7 +34,7 @@ def _convert_to_pdf(source: Path, outdir: Path) -> Path:
     profile = Path(tempfile.mkdtemp(prefix="verify-lo-profile-"))
     try:
         subprocess.run([
-            soffice, f"-env:UserInstallation=file://{profile}", "--headless", "--convert-to", "pdf",
+            soffice, libreoffice_profile_arg(profile), "--headless", "--convert-to", "pdf",
             "--outdir", str(outdir), str(source)
         ], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         pdf = outdir / f"{source.stem}.pdf"

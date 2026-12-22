@@ -59,11 +59,12 @@ class TestWheelNameParsing(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="officetest_"))
         self.addCleanup(__import__("shutil").rmtree, self.tmp, ignore_errors=True)
-        # 构造一个假的 wheels 目录结构
+        # 构造一个假的 wheels 目录结构（平台目录名由 wheel_platform_dir 决定）
         self.wheels = Path("/tmp/__test_wheels__")
         (self.wheels / "any").mkdir(parents=True, exist_ok=True)
-        (self.wheels / "arm64").mkdir(parents=True, exist_ok=True)
-        (self.wheels / "amd64").mkdir(parents=True, exist_ok=True)
+        # 只创建一种命名（与 wheel 平台标签一致），测试不依赖运行机器
+        for d in ("manylinux-aarch64", "manylinux-x86_64", "macos-arm64", "macos-x86_64"):
+            (self.wheels / d).mkdir(parents=True, exist_ok=True)
         files_any = [
             "openpyxl-3.1.5-py2.py3-none-any.whl",
             "python_docx-1.2.0-py3-none-any.whl",
@@ -82,9 +83,9 @@ class TestWheelNameParsing(unittest.TestCase):
         for fn in files_any:
             (self.wheels / "any" / fn).write_bytes(b"x")
         for fn in files_arm:
-            (self.wheels / "arm64" / fn).write_bytes(b"x")
+            (self.wheels / "manylinux-aarch64" / fn).write_bytes(b"x")
         for fn in files_amd:
-            (self.wheels / "amd64" / fn).write_bytes(b"x")
+            (self.wheels / "manylinux-x86_64" / fn).write_bytes(b"x")
         self.orig_wheels = ia.WHEELS_DIR
         ia.WHEELS_DIR = self.wheels
 
@@ -94,7 +95,8 @@ class TestWheelNameParsing(unittest.TestCase):
         shutil.rmtree(self.wheels, ignore_errors=True)
 
     def test_available_arm64(self):
-        got = set(ia.available_local_specs("arm64"))
+        with mock.patch("init.wheel_platform_dir", return_value="manylinux-aarch64"):
+            got = set(ia.available_local_specs("arm64"))
         self.assertIn("openpyxl", got)
         self.assertIn("lxml", got)
         self.assertIn("pillow", got)
@@ -103,13 +105,15 @@ class TestWheelNameParsing(unittest.TestCase):
         self.assertNotIn("charset-normalizer", got)
 
     def test_available_amd64(self):
-        got = set(ia.available_local_specs("amd64"))
+        with mock.patch("init.wheel_platform_dir", return_value="manylinux-x86_64"):
+            got = set(ia.available_local_specs("amd64"))
         self.assertIn("charset-normalizer", got)
         self.assertIn("pillow", got)
         self.assertNotIn("typing_extensions", got)  # 未规范化形式不存在
 
     def test_available_unknown_arch_only_any(self):
-        got = set(ia.available_local_specs("unknown"))
+        with mock.patch("init.wheel_platform_dir", return_value="unknown"):
+            got = set(ia.available_local_specs("unknown"))
         self.assertIn("openpyxl", got)
         self.assertNotIn("lxml", got)  # 平台包不覆盖
 

@@ -10,7 +10,7 @@ import argparse, json, subprocess, sys, tempfile, shutil
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.render_cache import render_pdf_cached  # noqa: E402
-from common.runtime import require_command  # noqa: E402
+from common.runtime import libreoffice_profile_arg, require_command  # noqa: E402
 
 
 def _convert_to_pdf(src: Path, outdir: Path) -> Path:
@@ -18,7 +18,7 @@ def _convert_to_pdf(src: Path, outdir: Path) -> Path:
     outdir.mkdir(parents=True, exist_ok=True)
     profile = Path(tempfile.mkdtemp(prefix="render-review-lo-profile-"))
     try:
-        subprocess.run([require_command("soffice"), f"-env:UserInstallation=file://{profile}", "--headless", "--convert-to", "pdf",
+        subprocess.run([require_command("soffice"), libreoffice_profile_arg(profile), "--headless", "--convert-to", "pdf",
                         "--outdir", str(outdir), str(src)], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         pdf = outdir / f"{src.stem}.pdf"
         if not pdf.exists(): raise RuntimeError("LibreOffice did not produce a PDF")

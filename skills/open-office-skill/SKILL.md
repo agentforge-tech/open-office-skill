@@ -1,123 +1,255 @@
 ---
 name: open-office-skill
-description: 面向 AI Agent 的精细 Office 操作能力：完整的 DOCX/PPTX/XLSX/PDF 可组合原子能力 + 少量真实场景 SOP + 格式转换、渲染与质量验证。
+description: "面向 AI Agent 的精细 Office 操作能力：DOCX / XLSX / PPTX / PDF 四件套的创建、检查、精细编辑、格式化、格式转换与质量验证。Use when: (1) 生成 Word/Excel/PPT/PDF 文件，(2) 读取或检查已有 Office 文件的结构与内容，(3) 对已有文件做局部精细修改而非整份重建，(4) Office 与 PDF 之间转换、合并、拆分、加水印，(5) 交付前做内容/结构/视觉质量验证与局部返修。"
 license: MIT
 ---
 
 # Office 精细操作专家
 
-用于 Word、Excel、PowerPoint、PDF 以及跨格式的办公任务。本文件是**总入口与路由表**：只说明有哪些能力、以及细粒度操作/场景方法分别在哪个 SOP 文件中维护，具体操作指南不再堆在本文件里。
+用于 Word、Excel、PowerPoint、PDF 以及跨格式的办公任务。本页是**入口与命令速查**；字段级语义、判断原则与场景工作方法放在 `references/`。
 
-## 核心定位
+## 调用与输出
 
-三层能力体系：
+所有能力共用一个入口，`--tool` 选工具，`--params` 传 JSON 对象，`--pretty` 可选：
 
-1. **场景 SOP 层** —— 从真实案例沉淀的少量工作方法（按文件类型 + 应用场景分目录）。
-2. **Office 原子能力引擎** —— 完整、精确、可组合的 DOCX / XLSX / PPTX / PDF 操作。
-3. **验证与返修层** —— Content / Data / Structure / Visual 检查 + 精确局部返修。
-
-```text
-面向人：理解 → 组织 → 操作 → 验证 → 交付
-面向 Agent：Understand → Inspect → Classify → Plan → Execute → Validate → Deliver
+```bash
+office-python scripts/cli/office_cli.py --tool <工具名> --params '<JSON对象>' [--pretty]
 ```
 
-任务复杂或跨格式时，先读 [`references/sop/_meta/统一执行协议.md`](references/sop/_meta/统一执行协议.md)（含 U-I-C-P-E-V-D、Task Model、四条原则、Validation Contract、环境初始化）。
+输出固定为 `{"ok": true, "tool": "...", "data": {...}, "error": null}`。**仅在 `ok=true` 时读 `data`**；`ok=false` 时看 `error`。
 
-## Task Model（任务模型）
+## 首次使用：先看环境
 
-`Generate`（生成）· `Edit`（编辑）· `Analyze`（分析）· `Transform`（重构）· `Convert`（转换）· `Workflow`（工作流）。
+**一条命令判断能不能直接干活**：
 
-Task Model 是**路由标签，不是固定工作流**；不要围绕它们写六个大而全的脚本。
+```bash
+office-python scripts/cli/office_cli.py --tool quickstart --params '{}' --pretty
+```
+
+| `data.state` | 含义 | 下一步 |
+| --- | --- | --- |
+| `READY` | 全部就绪 | 直接调用工具 |
+| `CORE_READY` | 四件套读写可用，仅转换/渲染降级 | 直接调用工具；需要转换时再装系统工具 |
+| `NEED_PYTHON_DEPS` | Python 依赖缺失 | 按 `minimal_steps` 跑一次 `auto/init.py` |
+
+`CORE_READY` **不影响任何创建、检查、编辑、格式化操作**，只影响 Office↔PDF 转换与 PDF 渲染。
+
+### Python 版本
+
+| 版本 | 支持情况 |
+| --- | --- |
+| **3.12（推荐）** | 内置离线包按此版本打包，**完全可离线安装** |
+| 3.10 / 3.11 / 3.13+ | 可用，但走在线安装（约 7 秒，需联网） |
+| < 3.10 | **不支持**（Pillow 12.x 硬性要求），初始化会明确拒绝 |
+
+初始化器会自动处理版本问题：若当前 Python 没匹配的内置包，会先尝试切换到本机已安装的 3.12；切换不到就直接联网安装，不需要人工判断。
+
+```bash
+python3 auto/init.py                    # 离线优先；自动选解释器
+office-python scripts/common/smoke.py   # 四格式冒烟，验证读写链路
+```
+
+### 环境体检
+
+需要详细诊断时：
+
+```bash
+office-python scripts/cli/office_cli.py --tool doctor --params '{}' --pretty
+```
+
+关注三个字段：`status`（整体状态）、`offline_install_ready`（当前解释器能否离线安装）、`suggested_fixes`（可直接执行的修复命令）。
 
 ## 核心执行原则
 
-1. **先读后写（Read Before Write）**：存在输入文件时先检查结构，再编辑或重建。
-2. **Edit 最小改动（Minimal Change）**：默认 `Inspect → Locate → Patch → Validate`，不因局部需求整份重建。
-3. **Analyze 证据优先（Evidence First）**：`数据 → 事实 → 计算 → 洞察 → 建议` 可追溯。
-4. **Transform ≠ Convert**：Convert 保真；Transform 理解、抽取、重组、重新表达。
-5. 保留原文件（除非用户要求覆盖）；优先用 Skill 原子脚本而非临时大段 Office 代码；不执行宏。
+1. **先读后写**：存在输入文件时先 `*_inspect`，再编辑。
+2. **最小改动**：优先 `*_edit` 局部修改，不因局部需求整份重建。
+3. **证据优先**：分析类任务保持「数据 → 事实 → 计算 → 结论」可追溯。
+4. **Transform ≠ Convert**：Convert 保真；Transform 是理解后重新表达。
+5. **保存成功 ≠ 任务成功**：交付前按 Content / Data / Structure / Visual 验证。
 
-## 质量契约
+## CLI 速查
 
-文件保存成功**不等于**任务成功，按任务验证 **Content / Data / Structure / Visual**，并执行 `执行 → 验证 → 局部返修 → 验证 → 交付`。完整契约与工具见 [`references/sop/_meta/质量检查与局部返修.md`](references/sop/_meta/质量检查与局部返修.md)。
-
-## 跨文件一致性
-
-多文件工作流维护统一 Shared Facts（实体、指标、值、单位、时间范围、计算口径、来源、结论），各交付物从同一事实层派生，避免数值/结论漂移。
-
-## 场景路由规则
-
-```text
-真实任务 → 分类 Task Model → 选择 1 个主场景 SOP → 按需增加最少辅助 SOP
-        → 组合原子能力 → 验证 → 精确局部返修
-```
-
-不要仅因文件格式组合不同就新建工作流；SOP 不得强加固定业务指标、章节、配色、版式或模板。
-
-## Agent 快速开始
+### 环境
 
 ```bash
-cd skills/open-office-skill
-python3 auto/init.py
-export PATH="$HOME/.local/bin:$PATH"
-office-run scripts/common/smoke.py
+office-python scripts/cli/office_cli.py --tool list_tools --params '{}'
+office-python scripts/cli/office_cli.py --tool doctor     --params '{}'
 ```
 
-初始化器离线优先、多架构自适应；系统能力探测用 `office-run scripts/common/runtime_probe.py`。详见 [`references/sop/_meta/统一执行协议.md`](references/sop/_meta/统一执行协议.md)。
+### DOCX
 
-## 选择工作模式
-
-- **A. 已有文件精确修改**：`inspect → edit.py → inspect/audit → 质量检查`（不要整份重建）。
-- **B. 从材料创建新文件**：`理解材料 → 规划内容 → create.py → edit.py 微调 → 质量检查`（spec 是结构，不是模板）。
-- **C. 整体规范化**：先 inspect；确实缺乏统一样式才用 `format.py`，否则用 `edit.py` 选择性修改。
-
-## 工具操作路由（细粒度能力在哪里维护）
-
-本文件只列能力类别；**每个类型的核心工具操作在 `精细操作指南.md`，场景工作流在对应场景 SOP，类型内路由在各类型的 `README.md`**。三层路由：SKILL.md → `references/sop/README.md` → 类型目录 `README.md`（再分“核心操作 / 场景”）。
-
-| 类型 | 细粒度能力（概览） | 核心精细化操作 | 场景工作流 |
-|---|---|---|---|
-| **DOCX** | 创建 · 深度检查（Run/编号/分节/页眉页脚/表格）· 角色重映射 · 精细编辑 · 格式化 · 文本替换 · **插入批注** | [docx/精细操作指南.md](references/sop/docx/精细操作指南.md) | [docx/文档审阅与润色.md](references/sop/docx/文档审阅与润色.md) |
-| **XLSX** | 创建 · 检查 · 通用分析画像 · 精细编辑（值/公式/区域/行列/合并/样式/冻结/筛选/图表）· 报表格式化 | [xlsx/精细操作指南.md](references/sop/xlsx/精细操作指南.md) | [xlsx/表格清洗与规范化.md](references/sop/xlsx/表格清洗与规范化.md) |
-| **PPTX** | 原语创建（textbox/rect/image/table/chart）· 检查 · 精细编辑 · 字体规范化 · 结构审计 | [pptx/精细操作指南.md](references/sop/pptx/精细操作指南.md) | [pptx/演示重构与美化.md](references/sop/pptx/演示重构与美化.md) |
-| **PDF / 转换 / 渲染** | 检查 · 创建 · 合并 · 拆分 · 水印页码 · Pandoc/LibreOffice 转换 · PDF→PNG 渲染 | [pdf/精细操作指南.md](references/sop/pdf/精细操作指南.md) | [pdf/格式转换与交付.md](references/sop/pdf/格式转换与交付.md) |
-| **质量与验证** | 内容保真比较 · 布局一致性 · 渲染边界/复核 · 交付验证 · 局部返修 · PPTX 审计 | [_meta/质量检查与局部返修.md](references/sop/_meta/质量检查与局部返修.md) | — |
-| **统一协议与环境** | U-I-C-P-E-V-D · Task Model · JSON envelope · 离线初始化 · 运行时探测 | [_meta/统一执行协议.md](references/sop/_meta/统一执行协议.md) | — |
-
-## 场景 SOP 路由（核心）
-
-按**真实工作方法**路由，只读主 SOP 与必需的最少辅助 SOP。SOP 按**文件类型操作**（`docx/ xlsx/ pptx/ pdf/`）与**应用场景**（`scenario/`）分组，跨领域方法放 `_meta/`。
-
-| 真实意图 | 主 SOP | 常用辅助 SOP |
-|---|---|---|
-| 分析表格数据、发现规律、产出结论/报告 | `scenario/数据分析与报告.md` | 从材料创作文档 / 从分析制作演示 / 质量 |
-| 清洗、规范、校验或整理工作簿 | `xlsx/表格清洗与规范化.md` | 质量 / 格式转换 |
-| 从材料创建新的 Word 报告/方案/总结 | `scenario/从材料创作文档.md` | 多源材料整合 / 质量 |
-| 润色、改版式、批注审阅已有 Word | `docx/文档审阅与润色.md` | 质量 |
-| 从分析/报告/笔记/PDF 制作 PPT 汇报 | `scenario/从分析制作演示.md` | 多源材料整合 / 质量 |
-| 重构叙事、局部美化已有 PPT | `pptx/演示重构与美化.md` | 质量 |
-| 多个 Office/PDF/图片整合为一份交付物 | `scenario/多源材料整合.md` | 从材料创作文档 / 从分析制作演示 / 质量 |
-| Office↔PDF、合并拆分、水印、最终交付 | `pdf/格式转换与交付.md` | 质量 |
-| 任意正式交付的最终质量门 | `_meta/质量检查与局部返修.md`（辅助 SOP） | — |
-
-### 组合示例
-
-```text
-“分析 Excel，给我 Word 报告，再做 PPT”
-  主：数据分析与报告 / 辅：从材料创作文档 + 从分析制作演示 / Gate：质量检查与局部返修
-“把多个 Excel/Word/PDF 整理成一份汇报”
-  主：多源材料整合 / 辅：从分析制作演示 + 质量检查与局部返修
-“优化现有 PPT 第 6 页和整体一致性”
-  主：演示重构与美化 / 辅：质量检查与局部返修
+```bash
+# 创建：spec 可直接传对象，也可传 spec 文件路径
+office-python scripts/cli/office_cli.py --tool docx_create  --params '{"spec":{"content":[{"type":"heading","level":1,"text":"标题"},{"type":"paragraph","text":"正文"}]},"output":"a.docx"}'
+# 深度检查（含 run 级格式、分节、页眉页脚、表格合并/嵌套）
+office-python scripts/cli/office_cli.py --tool docx_inspect  --params '{"input":"a.docx","deep":true}'
+# 精细编辑
+office-python scripts/cli/office_cli.py --tool docx_edit     --params '{"input":"a.docx","operations":[{"op":"append_paragraph","text":"新增段落"}],"output":"b.docx"}'
+# 文本替换
+office-python scripts/cli/office_cli.py --tool docx_replace  --params '{"input":"a.docx","output":"b.docx","old":"旧","new":"新"}'
+# 全局版式规范化（不承担复杂结构修复）
+office-python scripts/cli/office_cli.py --tool docx_format   --params '{"input":"a.docx","output":"b.docx","body_size":11,"margin_cm":2.5}'
+# 段落角色/Style 重映射（dry_run 先预览）
+office-python scripts/cli/office_cli.py --tool docx_retype   --params '{"input":"a.docx","rules":[{"match":{"contains":"展望"},"set":{"style":"Heading 2"}}],"dry_run":true}'
+# 插入批注
+office-python scripts/cli/office_cli.py --tool docx_comment  --params '{"input":"a.docx","spec":{"author":"Reviewer","comments":[{"paragraph_match":{"contains":"关键句"},"text":"请补充口径"}]},"output":"b.docx"}'
 ```
 
-不要为每个行业、报告名、指标集或文件格式序列造专用 SOP；只有反复出现的真实案例暴露无法被现有组合覆盖的**新工作方法**时才新增核心 SOP。
+### XLSX
 
-- 总路由：[`references/sop/README.md`](references/sop/README.md)；场景路由：[`references/sop/scenario/README.md`](references/sop/scenario/README.md)；类型路由：`references/sop/<docx|xlsx|pptx|pdf>/README.md`（再分“精细操作指南 / 场景 SOP”）。
-- **人工触发的改进复核**：仅当 Skill 制作者明确要求时，才读 [`references/sop/_meta/Skill反馈与改进.md`](references/sop/_meta/Skill反馈与改进.md)；普通任务禁止自动触发。
+```bash
+# 创建：input 为 CSV 或 JSON 文件路径
+office-python scripts/cli/office_cli.py --tool xlsx_create  --params '{"input":"data.json","output":"a.xlsx","sheet":"数据"}'
+# 结构检查
+office-python scripts/cli/office_cli.py --tool xlsx_inspect --params '{"input":"a.xlsx"}'
+# 通用数据画像（类型/空值/唯一性/分布/数值统计/质量信号）
+office-python scripts/cli/office_cli.py --tool xlsx_analyze --params '{"input":"a.xlsx","max_categories":10}'
+# 精细编辑：公式必须用 set_formula，不是 set_cell
+office-python scripts/cli/office_cli.py --tool xlsx_edit    --params '{"input":"a.xlsx","operations":[{"op":"set_formula","cell":"C2","formula":"=A2+B2"},{"op":"freeze_panes","cell":"A2"}],"output":"b.xlsx"}'
+# 报表化格式化
+office-python scripts/cli/office_cli.py --tool xlsx_format  --params '{"input":"b.xlsx","output":"c.xlsx","header_row":1,"freeze":"A2"}'
+```
 
-SOP 规则：**方法稳定、决策动态、原子能力完整。**
+### PPTX
 
-## 保真边界
+```bash
+# 创建：title+bullets 或 textbox/rect/image/table/chart 原子结构
+office-python scripts/cli/office_cli.py --tool pptx_create  --params '{"spec":{"slides":[{"title":"标题","bullets":["要点一","要点二"]}]},"output":"a.pptx"}'
+# 结构检查
+office-python scripts/cli/office_cli.py --tool pptx_inspect --params '{"input":"a.pptx"}'
+# 结构审计：越界 / 安全边距 / 文本密度 / 重叠
+office-python scripts/cli/office_cli.py --tool pptx_audit   --params '{"input":"a.pptx","safe_margin_ratio":0.02}'
+# 精细编辑：slide/shape 索引从 0 开始
+office-python scripts/cli/office_cli.py --tool pptx_edit    --params '{"input":"a.pptx","operations":[{"op":"set_text","slide":0,"shape":0,"text":"新标题"}],"output":"b.pptx"}'
+# 字体规范化
+office-python scripts/cli/office_cli.py --tool pptx_format  --params '{"input":"b.pptx","output":"c.pptx","title_size":30,"body_size":18}'
+```
 
-把宏、SmartArt、复杂动画、修订记录、批注、Excel 高级特性以及不受支持的 OOXML 关系视为保真敏感项；低层修改前保留备份，并报告任何已知限制。
+### PDF
+
+```bash
+office-python scripts/cli/office_cli.py --tool pdf_create  --params '{"spec":{"pages":[{"title":"标题","lines":["第一行","第二行"]}]},"output":"a.pdf"}'
+office-python scripts/cli/office_cli.py --tool pdf_inspect --params '{"input":"a.pdf"}'
+office-python scripts/cli/office_cli.py --tool pdf_stamp   --params '{"input":"a.pdf","output":"b.pdf","page_numbers":true,"watermark":"内部资料"}'
+office-python scripts/cli/office_cli.py --tool pdf_merge   --params '{"output":"m.pdf","inputs":["a.pdf","b.pdf"]}'
+office-python scripts/cli/office_cli.py --tool pdf_split   --params '{"input":"m.pdf","outdir":"pages/"}'
+```
+
+### 转换与渲染
+
+```bash
+# Office → 其他格式（LibreOffice）；默认 suffix-source 防同名静默覆盖
+office-python scripts/cli/office_cli.py --tool convert_office --params '{"input":"a.docx","to":"pdf","outdir":"out/"}'
+# Pandoc 语义转换
+office-python scripts/cli/office_cli.py --tool convert_pandoc --params '{"input":"a.docx","output":"a.md"}'
+# PDF → PNG
+office-python scripts/cli/office_cli.py --tool render_pdf     --params '{"input":"a.pdf","outdir":"png/","dpi":144}'
+```
+
+### 质量验证
+
+```bash
+# PDF 断言：页数 / 关键文本 / 无空白页 / 文本边距
+office-python scripts/cli/office_cli.py --tool check_pdf          --params '{"input":"a.pdf","expect_pages":2,"no_blank":true,"min_chars":5}'
+# 交付验证：转换 + 渲染 + 边界审计（需要 soffice + pdftoppm）
+office-python scripts/cli/office_cli.py --tool verify             --params '{"input":"a.docx","expect_text":"关键结论","no_blank":true}'
+# 内容保真比较（用于 Edit / Convert，不约束 Transform）
+office-python scripts/cli/office_cli.py --tool compare_docs       --params '{"source":"a.docx","target":"b.docx","min_similarity":0.95}'
+# DOCX 排版一致性
+office-python scripts/cli/office_cli.py --tool layout_consistency --params '{"input":"a.docx"}'
+# 渲染内容边界审计
+office-python scripts/cli/office_cli.py --tool render_audit       --params '{"input":"a.pdf","max_bottom":0.95}'
+# 渲染供人工复核（缓存复用）
+office-python scripts/cli/office_cli.py --tool render_review      --params '{"input":"a.docx","outdir":"review/","dpi":144}'
+```
+
+## 必填与常用可选
+
+| 工具 | 必填 | 常用可选 |
+| --- | --- | --- |
+| `docx_create` | `spec`、`output` | — |
+| `docx_inspect` | `input` | `deep`（强烈建议用于判断「改还是重建」）、`include_empty` |
+| `docx_edit` | `input`、`operations`、`output` | — |
+| `docx_format` | `input`、`output` | `body_font`、`heading_font`、`body_size`、`margin_cm` |
+| `docx_replace` | `input`、`output`、`old`、`new` | — |
+| `docx_retype` | `input`、`rules` | `output`、`dry_run` |
+| `docx_comment` | `input`、`spec` | `output`、`author`、`initials`、`list`、`dry_run` |
+| `xlsx_create` | `input`（CSV/JSON 路径）、`output` | `sheet` |
+| `xlsx_inspect` | `input` | `max_rows` |
+| `xlsx_analyze` | `input` | `max_categories`、`sample_rows`、`output` |
+| `xlsx_edit` | `input`、`operations`、`output` | — |
+| `xlsx_format` | `input`、`output` | `header_row`、`freeze` |
+| `pptx_create` | `spec`、`output` | — |
+| `pptx_inspect` | `input` | — |
+| `pptx_edit` | `input`、`operations`、`output` | — |
+| `pptx_format` | `input`、`output` | `font`、`title_size`、`body_size` |
+| `pptx_audit` | `input` | `overlap_ratio`、`safe_margin_ratio` |
+| `pdf_create` | `spec`、`output` | — |
+| `pdf_inspect` | `input` | `text_limit` |
+| `pdf_merge` | `output`、`inputs` | — |
+| `pdf_split` | `input`、`outdir` | — |
+| `pdf_stamp` | `input`、`output` | `watermark`、`page_numbers` |
+| `convert_office` | `input`、`to` | `outdir`、`on_conflict`（`suffix-source`\|`error`\|`overwrite`） |
+| `convert_pandoc` | `input`、`output` | `from_format`、`to_format`、`standalone` |
+| `render_pdf` | `input`、`outdir` | `dpi` |
+| `check_pdf` | `input` | `expect_pages`、`max_pages`、`expect_text`、`no_blank`、`min_chars`、`bbox_margin` |
+| `compare_docs` | `source`、`target` | `min_similarity`、`min_source_coverage`、`ignore_regex` |
+| `layout_consistency` | `input` | `ignore_heading_keep`、`min_group_size` |
+| `render_audit` | `input` | `max_bottom`、`max_right`、`min_top`、`min_left`、`tolerance`、`dpi`、`background` |
+| `render_review` | `input`、`outdir` | `dpi`、`json` |
+| `verify` | `input` | `expect_text`、`no_blank`、`min_chars`、边界阈值、`artifacts_dir` |
+
+## 选型要点
+
+| 想做的事 | 用哪个工具 |
+| --- | --- |
+| 从零做一份 Word / Excel / PPT / PDF | `*_create` |
+| 先看已有文件到底长什么样 | `*_inspect`（DOCX 加 `deep`） |
+| 只改第 3 段、某个单元格、某页标题 | `*_edit`，不要整份重建 |
+| 想统一全文字体/字号/页边距 | `docx_format` / `pptx_format`，仅限全局规范化 |
+| 已有文档段落角色/标题层级乱了 | `docx_retype`，先 `dry_run` |
+| 想给 Word 加审阅意见 | `docx_comment` |
+| 想看清数据分布和空值 | `xlsx_analyze` |
+| PPT 文字溢出、越界、重叠 | `pptx_audit`（结构层）+ `verify`（渲染层） |
+| Office 转 PDF、PDF 转图片 | `convert_office` / `render_pdf` |
+| 交付前最后一道检查 | `verify` + `check_pdf` + `compare_docs` |
+| 改完想确认内容没丢 | `compare_docs`（Edit/Convert 场景） |
+
+## 场景路由
+
+| 真实意图 | 必读 SOP | 类型指南 |
+| --- | --- | --- |
+| 分析表格数据、产出结论/报告 | `references/sop/scenario/数据分析与报告.md` | `references/sop/xlsx/精细操作指南.md` |
+| 清洗、规范、校验工作簿 | `references/sop/xlsx/表格清洗与规范化.md` | `references/sop/xlsx/精细操作指南.md` |
+| 从材料创建 Word 报告 | `references/sop/scenario/从材料创作文档.md` | `references/sop/docx/精细操作指南.md` |
+| 润色、改版式、批注已有 Word | `references/sop/docx/文档审阅与润色.md` | `references/sop/docx/精细操作指南.md` |
+| 从分析/材料制作 PPT | `references/sop/scenario/从分析制作演示.md` | `references/sop/pptx/精细操作指南.md` |
+| 重构叙事、局部美化已有 PPT | `references/sop/pptx/演示重构与美化.md` | `references/sop/pptx/精细操作指南.md` |
+| 多源材料整合为一份交付物 | `references/sop/scenario/多源材料整合.md` | 按目标格式选类型指南 |
+| Office↔PDF、合并拆分、最终交付 | `references/sop/pdf/格式转换与交付.md` | `references/sop/pdf/精细操作指南.md` |
+| 任意正式交付的质量门 | `references/sop/_meta/质量检查与局部返修.md` | — |
+
+跨格式任务的统一执行协议（Task Model、U-I-C-P-E-V-D、Validation Contract、Shared Facts）见 `references/sop/_meta/统一执行协议.md`。
+
+## 工作模式
+
+- **A. 已有文件精确修改**：`*_inspect` → `*_edit` → `*_inspect`/`*_audit` → 质量检查。不要整份重建。
+- **B. 从材料创建新文件**：理解材料 → 规划内容 → `*_create` → `*_edit` 微调 → 质量检查。spec 是结构，不是模板。
+- **C. 整体规范化**：先 inspect；确实缺乏统一样式才用 `*_format`，否则用 `*_edit` 选择性修改。
+
+## 共同约束
+
+- 保留原文件（除非用户要求覆盖）；输出路径与输入相同时先确认。
+- 优先使用本 Skill 的原子工具，而不是临时编写大段 Office 操作代码。
+- 不执行宏；不自动套用固定企业模板、配色或章节结构。
+- 涉及 SmartArt、复杂动画、修订记录等保真敏感项时，先备份并说明限制。
+- 修改大范围或结构性问题前，先用 `docx_inspect --deep` 判断「局部编辑」还是「重建」，避免漏改 run 级格式污染。
+- 质量验证按需组合：Content（`compare_docs`）/ Data（`xlsx_analyze`、公式检查）/ Structure（`*_inspect`、`*_audit`）/ Visual（`verify`、`render_audit`）。
+
+## 自测
+
+`docs/测试集/` 提供四件套标准用例（30 项，覆盖创建/检查/编辑/转换/质量）：
+
+```bash
+cd docs/测试集 && office-python run_suite.py
+```

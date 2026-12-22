@@ -13,7 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from common.runtime import require_command, run
+from common.runtime import libreoffice_profile_arg, require_command, run
 
 
 def _target_extension(fmt: str) -> str:
@@ -54,7 +54,7 @@ def main():
     profile = Path(tempfile.mkdtemp(prefix="lo-profile-"))
     try:
         env = {"SAL_USE_VCLPLUGIN": "svp"}
-        cmd = [require_command("soffice"), f"-env:UserInstallation=file://{profile}", "--headless", "--convert-to", args.to, "--outdir", str(workdir), str(source)]
+        cmd = [require_command("soffice"), libreoffice_profile_arg(profile), "--headless", "--convert-to", args.to, "--outdir", str(workdir), str(source)]
         result = run(cmd, env=env)
         generated = workdir / f"{source.stem}.{_target_extension(args.to)}"
         if not generated.exists():
