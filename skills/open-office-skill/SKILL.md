@@ -215,6 +215,156 @@ office-python scripts/cli/office_cli.py --tool render_review      --params '{"in
 | 交付前最后一道检查 | `verify` + `check_pdf` + `compare_docs` |
 | 改完想确认内容没丢 | `compare_docs`（Edit/Convert 场景） |
 
+## CLI 覆盖不到时：直接写 Python
+
+CLI 的 33 个工具覆盖「创建 / 检查 / 编辑 / 格式化 / 转换 / 验证」的常规路径。**如果某个需求在 CLI 里没有对应的工具或参数（或需要批量、逐条定制），不要硬凑参数，也不要放弃，直接写 Python 脚本调用底层库完成**——这是推荐路径，不是越界。
+
+### 什么时候该自己写脚本
+
+| 场景 | 为什么 CLI 不合适 |
+| --- | --- |
+| 逐对象定制（每个单元格/段落不同样式、条件着色） | `*_edit` 的 operation 是声明式、粒度粗 |
+| 复杂表格（合并单元格、跨页重复表头、嵌套表、列宽精确控制） | `*_create` 的 spec 只有基础能力 |
+| 批量/循环生成（上百个文件、按部门拆分、逐行套模板） | 一次 CLI 调用只产出一个文件 |
+| 深度读取/抽取（跨表统计、公式结果、页眉页脚域、批注、书签） | `*_inspect` 只给结构概览 |
+| PDF 精细排版（分栏、表格分页、书签、表单域、加密解密、页面旋转） | `pdf_create` 只支持标题 + 行文本 |
+| 性能敏感的大表（数千行以上） | 需要自己控制写法（见下方「性能陷阱」） |
+
+### 先看这三条
+
+1. **一律用 `office-python` 跑脚本**，不要用系统 `python3`。skill 的离线依赖装在独立 runtime 里，系统 `python3` 往往缺包，会直接报 `ModuleNotFoundError`。
+   ```bash
+   office-python /abs/path/my_task.py
+   ```
+   `office-python` 是启动器，会自动注入 runtime 的 `PYTHONPATH`，所以脚本可以放任意目录，不用先 `cd` 进 skill。
+2. 脚本里**可以复用本 Skill 的公共模块**（中文字体、版式辅助等）：在 `import` 前把本 Skill 根目录下的 `scripts/` 加进 `sys.path`：
+   ```python
+   import sys
+   from pathlib import Path
+   # SKILL_DIR = 本 Skill 所在目录（含 SKILL.md 的那个目录）
+   sys.path.insert(0, str(Path(SKILL_DIR) / "scripts"))
+   from common.docx_utils import set_fonts   # 中英文字体一起设，避免 CJK 静默回退
+   ```
+3. **脚本产出文件后，仍要跑质量验证**（`*_inspect` / `verify` / `compare_docs`），和 CLI 产物同一个标准。
+
+### 四件套该用哪个包（runtime 已内置，可直接 import）
+
+| 格式 | 首选包 | 版本 | 适用 | 备选 |
+| --- | --- | --- | --- | --- |
+| Word `.docx` | **python-docx** | 1.2.0 | 段落/表格/样式/页眉页脚/图片 | 底层 XML 定制用 `lxml` |
+| Excel `.xlsx` 读改写与样式 | **openpyxl** | 3.1.5 | 读写、样式、条件格式、合并、冻结 | 只写超大数据用 **XlsxWriter** 3.2.9（`write_only` 模式） |
+| PowerPoint `.pptx` | **python-pptx** | 1.0.2 | 原生 slide / shape / table / chart | — |
+| PDF 创建 | **reportlab** | 4.4.9 | 精确排版、表格、分页 | 纯文本可用 CLI `pdf_create` |
+| PDF 页操作 | **pypdf** | 5.9.0 | 合并/拆分/旋转/书签/元数据/加解密 | — |
+| 图像 | **Pillow** | 12.3.0 | 渲染后处理、插图预处理 | — |
+| XML 底层定制 | **lxml** | 6.1.1 | 仅当高层 API 做不到时 | — |
+
+**runtime 里没有这些包，不要 import**：`pandas`、`numpy`、`matplotlib`、`pdfplumber`、`PyMuPDF/fitz`、`docxtpl`。统计直接用 `openpyxl` 的 `iter_rows` + 标准库（`statistics` / `collections`）；图表用 `openpyxl.chart`（随 openpyxl 自带）或 `pptx` 原生图表。
+
+### 最小可用写法
+
+**Word（python-docx）—— 中文必须显式设 eastAsia 字体，否则会静默回退**
+
+```python
+from docx import Document
+from docx.shared import Pt
+from docx.oxml.ns import qn
+
+doc = Document()
+p = doc.add_paragraph()
+run = p.add_run("员工数据报告")
+run.font.name = "Noto Sans CJK SC"
+run.font.size = Pt(14)
+# 关键：只设 font.name 不作用于中文，必须补 eastAsia
+run._element.rPr.rFonts.set(qn("w:eastAsia"), "Noto Sans CJK SC")
+
+# 表格：逐行取 row.cells，不要用 table.cell(r, c)（见下方性能陷阱）
+rows = [["序号", "姓名"], ["1", "徐芳"]]
+tbl = doc.add_table(rows=len(rows), cols=len(rows[0]))
+tbl.style = "Table Grid"
+for row_obj, data in zip(tbl.rows, rows):
+    for cell, val in zip(row_obj.cells, data):
+        cell.text = str(val)
+doc.save("/abs/path/out.docx")
+```
+
+**Excel（openpyxl）—— 冻结、列宽、写公式**
+
+```python
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
+
+wb = Workbook(); ws = wb.active; ws.title = "数据"
+ws.append(["序号", "姓名", "薪资"])
+for i in range(1, 1001):
+    ws.append([i, f"员工{i}", 1000 + i])
+ws.freeze_panes = "A2"
+ws.auto_filter.ref = ws.dimensions
+for cell in ws[1]:
+    cell.font = Font(bold=True)
+    cell.fill = PatternFill("solid", fgColor="EDEDED")
+for col, width in (("A", 8), ("B", 14), ("C", 12)):
+    ws.column_dimensions[col].width = width
+ws["D1"] = "薪资合计"; ws["D2"] = "=SUM(C2:C1001)"   # 公式写成字符串
+wb.save("/abs/path/out.xlsx")
+```
+
+**PPT（python-pptx）—— 每页 `add_slide`，坐标单位是英寸**
+
+```python
+from pptx import Presentation
+
+prs = Presentation()
+for title in ["总览", "明细"]:
+    slide = prs.slides.add_slide(prs.slide_layouts[1])   # 1 = Title and Content
+    slide.shapes.title.text = title
+    slide.placeholders[1].text = "要点一\n要点二"
+prs.save("/abs/path/out.pptx")
+```
+
+**PDF（reportlab）—— 中文用内置 CJK 字体 `STSong-Light`，不需要外部字体文件**
+
+```python
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+from reportlab.pdfgen import canvas
+
+pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
+c = canvas.Canvas("/abs/path/out.pdf", pagesize=A4)
+c.setFont("STSong-Light", 14); c.drawString(50, A4[1] - 60, "员工数据报告")
+c.setFont("STSong-Light", 10); c.drawString(50, A4[1] - 90, "第一行内容")
+c.showPage(); c.save()
+```
+
+**PDF 页操作（pypdf）**
+
+```python
+from pypdf import PdfReader, PdfWriter
+w = PdfWriter()
+for page in PdfReader("/abs/path/a.pdf").pages:
+    w.add_page(page)
+w.write("/abs/path/b.pdf")
+```
+
+### 性能陷阱（踩过坑，务必遵守）
+
+| 库 | 写法 | 问题 | 正确写法 |
+| --- | --- | --- | --- |
+| python-docx | 循环里 `table.cell(r, c).text = ...` | `Table.cell()` 每次重建整表单元格列表，**O(n²)**：1000 行 × 10 列要 20 分钟以上 | `for row_obj, row in zip(table.rows, rows): for cell, val in zip(row_obj.cells, row): ...`（1000 行 0.75 秒） |
+| openpyxl | 逐格 `ws.cell(r, c).value = ...` 写超大表 | 内存与耗时都高 | 用 `ws.append(row)`；>10 万行换 `XlsxWriter` 的 `write_only` 模式 |
+| reportlab | 逐行 `drawString` 不翻页 | 内容跑出页面被丢弃 | 记录 y 坐标，`y < 60` 时 `showPage()` 并重置 y |
+| python-pptx | 循环里 `table.cell(r, c)` | 该库是 O(1) 索引，无此问题 | 正常使用即可 |
+
+### 写完后照常验证
+
+```bash
+office-python scripts/cli/office_cli.py --tool docx_inspect --params '{"input":"/abs/path/out.docx"}' --pretty
+office-python scripts/cli/office_cli.py --tool verify      --params '{"input":"/abs/path/out.docx","no_blank":true}'
+```
+
+脚本方式产出的文件与 CLI 产出地位相同：交付前同样要过 Content / Data / Structure / Visual 四道检查。
+
 ## 场景路由
 
 | 真实意图 | 必读 SOP | 类型指南 |
@@ -240,7 +390,7 @@ office-python scripts/cli/office_cli.py --tool render_review      --params '{"in
 ## 共同约束
 
 - 保留原文件（除非用户要求覆盖）；输出路径与输入相同时先确认。
-- 优先使用本 Skill 的原子工具，而不是临时编写大段 Office 操作代码。
+- 优先使用本 Skill 的原子工具；**CLI 覆盖不到的场景（定制、批量、复杂结构、深度读取）直接写 Python 调用 `scripts/` 下的库，不限长度**，见「CLI 覆盖不到时：直接写 Python」。
 - 不执行宏；不自动套用固定企业模板、配色或章节结构。
 - 涉及 SmartArt、复杂动画、修订记录等保真敏感项时，先备份并说明限制。
 - 修改大范围或结构性问题前，先用 `docx_inspect --deep` 判断「局部编辑」还是「重建」，避免漏改 run 级格式污染。

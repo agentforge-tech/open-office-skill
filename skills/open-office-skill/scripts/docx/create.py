@@ -33,10 +33,13 @@ for item in spec.get("content",[]):
     elif typ=="bullet":
         para=doc.add_paragraph(item.get("text",""), style="List Bullet")
     elif typ=="table":
-        rows=item.get("rows",[]); cols=max((len(r) for r in rows), default=1)
+        header=item.get("header") or []
+        rows=([header] if header else [])+list(item.get("rows",[]))
+        cols=max((len(r) for r in rows), default=1)
         table=doc.add_table(rows=len(rows), cols=cols); table.style=item.get("style","Table Grid")
-        for r,row in enumerate(rows):
-            for c,val in enumerate(row): table.cell(r,c).text=str(val)
+        # 逐行取 row.cells：Table.cell(r,c) 每次都会重建整张表的单元格列表，大表会退化为 O(n^2)
+        for row_obj,row in zip(table.rows, rows):
+            for cell,val in zip(row_obj.cells, row): cell.text=str(val)
         continue
     elif typ=="page_break":
         doc.add_page_break(); continue
