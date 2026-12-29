@@ -431,6 +431,33 @@ def _quickstart() -> dict:
     my_abi = f"cp{sys.version_info.major}{sys.version_info.minor}"
     abi_matched = (not bundled_abis) or (my_abi in bundled_abis)
 
+    # 场景 0：解释器版本过低（3.8/3.9）—— 完整四件套装不了，但纯 Python 能力集可用
+    if sys.version_info[:2] < (3, 10):
+        xlsx_ok = True
+        try:
+            importlib.import_module("openpyxl")
+        except Exception:
+            xlsx_ok = False
+        return {
+            "state": "DEGRADED_PURE_PYTHON" if xlsx_ok else "NEED_DEGRADED_DEPS",
+            "headline": (
+                "当前 Python 低于 3.10：已启用纯 Python 能力集（Excel/PDF 可用，Word/PPT 不可用）"
+                if xlsx_ok else
+                "当前 Python 低于 3.10：需要安装纯 Python 能力集（openpyxl/pypdf）"
+            ),
+            "current_python": f"{sys.version_info.major}.{sys.version_info.minor}",
+            "recommended_python": "3.10+（推荐 3.12）",
+            "available_now": ["xlsx_*（Excel 读写/格式化/分析）", "pdf_*（PDF 读取/合并）"] if xlsx_ok else [],
+            "unavailable": ["docx_*（需要 lxml >= 3.9）", "pptx_*（需要 Pillow >= 3.10）"],
+            "minimal_steps": (
+                [_cli_cmd("--tool", "doctor", "--params", params_empty)]
+                if xlsx_ok else [f"cd {skill_root}", bootstrap_cmd,
+                                 _cli_cmd("--tool", "quickstart", "--params", params_empty)]
+            ),
+            "upgrade_hint": "升级到 Python 3.10+（推荐 3.12）即可解锁完整四件套；"
+                            "或直接使用纯 Python 能力集完成 Excel 任务。",
+        }
+
     # 场景 1：Python 依赖缺失 —— 唯一必须先做的事
     if missing_py:
         return {
@@ -548,6 +575,10 @@ def _doctor() -> dict:
     core_ok = all(r["ok"] for r in rows if r["module"] in ("docx", "pptx", "openpyxl", "pypdf"))
     degraded = [n for n, v in tools.items() if not v["ok"]]
     status = "READY" if (core_ok and not degraded) else ("CORE_READY" if core_ok else "PYTHON_RUNTIME_INCOMPLETE")
+    # 低版本 Python（< 3.10）：Word/PPT 依赖装不了，但 Excel/PDF 纯 Python 能力集可用
+    if sys.version_info[:2] < (3, 10) and not core_ok:
+        xlsx_ok = all(r["ok"] for r in rows if r["module"] in ("openpyxl", "pypdf"))
+        status = "DEGRADED_PURE_PYTHON" if xlsx_ok else "PYTHON_RUNTIME_INCOMPLETE"
 
     # 推荐版本（与内置离线 wheel 一致）与当前解释器是否匹配
     recommended = "3.12"

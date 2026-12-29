@@ -86,6 +86,20 @@ RECOMMENDED_PYTHON = (3, 12)
 #: 最低 Python 版本：Pillow>=12 要求 >=3.10，是整个依赖集的下界
 MIN_PYTHON = (3, 10)
 
+#: 低版本 Python（3.8/3.9）可用的「纯 Python 能力集」。
+#:
+#: 背景：Pillow 12 要求 >=3.10，因此完整四件套在 3.8/3.9 上装不了；但 openpyxl /
+#: XlsxWriter / pypdf 等纯 Python 包只要求 >=3.8，足以支撑 Excel 与 PDF 的读写。
+#: 遇到低版本解释器时不再直接判死，而是安装这个子集，让 xlsx_* / pdf_* 工具可用，
+#: 避免 Agent 因为拿不到任何工具而退回「裸写 openpyxl + 手工校验」。
+DEGRADED_PURE_PYTHON = (
+    "openpyxl",
+    "XlsxWriter",
+    "et_xmlfile",
+    "pypdf",
+    "typing_extensions",
+)
+
 REQUIRED_PYTHON_HINT = (
     f"推荐 Python {RECOMMENDED_PYTHON[0]}.{RECOMMENDED_PYTHON[1]}（内置离线包即按此版本打包，可完全离线安装）。\n"
     f"  macOS:   brew install python@3.12\n"
@@ -161,29 +175,41 @@ def _candidate_interpreters() -> list[str]:
             found.append(name)
 
     # Homebrew / pyenv / 官方安装器常见路径（macOS 上 PATH 里未必有）
-    for pattern in (
-        "/opt/homebrew/bin/python3.*",
-        "/usr/local/bin/python3.*",
-        str(Path.home() / ".pyenv/versions/*/bin/python3"),
-        str(Path.home() / "miniconda3/bin/python3"),
-        str(Path.home() / "anaconda3/bin/python3"),
-    ):
-        for hit in sorted(Path("/").glob(pattern.lstrip("/")), reverse=True):
-            if hit.is_file() and os.access(hit, os.X_OK):
-                found.append(str(hit))
+    #
+    # 仅在 POSIX 执行：Windows 上 Path.home() 带盘符，拼出的模式会被 Path.glob 判为
+    # 非相对模式而抛 NotImplementedError（见下方 Windows 分支的同类说明）。
+    if not is_windows():
+        for pattern in (
+            "/opt/homebrew/bin/python3.*",
+            "/usr/local/bin/python3.*",
+            str(Path.home() / ".pyenv/versions/*/bin/python3"),
+            str(Path.home() / "miniconda3/bin/python3"),
+            str(Path.home() / "anaconda3/bin/python3"),
+        ):
+            for hit in sorted(Path("/").glob(pattern.lstrip("/")), reverse=True):
+                if hit.is_file() and os.access(hit, os.X_OK):
+                    found.append(str(hit))
 
     # Windows 官方安装器默认目录（安装时未勾选 Add to PATH 时 PATH 里找不到）
+    #
+    # 注意：这里必须用「基准目录 + 相对 glob」的形式，不能对 Path("/") 传带盘符的
+    # 绝对模式 —— pathlib 的 Path.glob 明确拒绝非相对模式
+    # （NotImplementedError: Non-relative patterns are unsupported），
+    # 会在 Windows 上直接抛异常打断初始化。
     if is_windows():
         local_app = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
         program_files = os.environ.get("ProgramFiles") or r"C:\Program Files"
-        for pattern in (
-            f"{local_app}\\Programs\\Python\\Python3*\\python.exe",
-            f"{program_files}\\Python3*\\python.exe",
-            r"C:\Python3*\python.exe",
+        for base, relative in (
+            (Path(local_app), "Programs/Python/Python3*/python.exe"),
+            (Path(program_files), "Python3*/python.exe"),
+            (Path("C:\\"), "Python3*/python.exe"),
         ):
-            for hit in sorted(Path("/").glob(pattern.replace("\\", "/").lstrip("/")), reverse=True):
-                if hit.is_file():
-                    found.append(str(hit))
+            try:
+                for hit in sorted(base.glob(relative), reverse=True):
+                    if hit.is_file():
+                        found.append(str(hit))
+            except OSError:
+                continue
     return found
 
 
@@ -367,7 +393,11 @@ def wheel_dirs_for(arch: str) -> list[str]:
     return dirs
 
 
-def parse_requirements() -> list[tuple[str, str]]:
+def parse_requirements(only: tuple[str, ...] | None = None) -> list[tuple[str, str]]:
+    """读取 requirements.txt 的固定版本清单。
+
+    ``only`` 非空时只返回其中的分发包（用于低版本 Python 的降级能力集）。
+    """
     out: list[tuple[str, str]] = []
     for raw in REQ_FILE.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
@@ -376,8 +406,23 @@ def parse_requirements() -> list[tuple[str, str]]:
         if "==" not in line:
             raise RuntimeError(f"Only pinned requirements are supported: {line}")
         name, version = line.split("==", 1)
-        out.append((name.strip(), version.strip()))
+        name = name.strip()
+        if only is not None and name not in only:
+            continue
+        out.append((name, version.strip()))
     return out
+
+
+def degraded_mode() -> bool:
+    """当前解释器是否只能走「纯 Python 能力集」（Python 3.8/3.9）。"""
+    return not python_version_ok()
+
+
+def required_requirements() -> list[tuple[str, str]]:
+    """当前解释器需要安装的依赖清单（低版本返回降级能力集）。"""
+    if degraded_mode():
+        return parse_requirements(DEGRADED_PURE_PYTHON)
+    return parse_requirements()
 
 
 def command_status(name: str, argv: list[str]) -> dict:
@@ -435,7 +480,7 @@ def python_status() -> tuple[list[dict], list[str]]:
     """
     rows = []
     missing = []
-    for name, expected in parse_requirements():
+    for name, expected in required_requirements():
         actual = installed_version(name)
         module = DIST_IMPORT[name]
         version_ok = actual == expected
@@ -461,6 +506,14 @@ def _runtime_fingerprint() -> str:
 #: 缓存命中时必须能导入的核心模块（一次子进程覆盖四件套，成本极低）
 CORE_IMPORTS = ("docx", "pptx", "openpyxl", "pypdf")
 
+#: 低版本 Python（纯 Python 能力集）实际提供的能力对应模块
+DEGRADED_IMPORTS = ("openpyxl", "pypdf")
+
+
+def required_imports() -> tuple[str, ...]:
+    """当前能力等级需要验证可导入的模块集合。"""
+    return DEGRADED_IMPORTS if degraded_mode() else CORE_IMPORTS
+
 
 def core_imports_ok() -> bool:
     """一次性验证四件套核心模块可导入。
@@ -469,7 +522,7 @@ def core_imports_ok() -> bool:
     二进制，或安装被中断只写了一半。缓存命中前做一次哨兵导入，避免把坏环境误判为
     READY 并跳过修复。
     """
-    code = "import " + ", ".join(CORE_IMPORTS)
+    code = "import " + ", ".join(required_imports())
     p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                        env=python_env(), encoding="utf-8", errors="replace")
     return p.returncode == 0
@@ -697,6 +750,7 @@ def _windows_launcher(py: str, target: str) -> str:
         "rem open-office-skill runtime launcher (generated by auto/init.py)\r\n"
         "setlocal\r\n"
         "set \"PYTHONUTF8=1\"\r\n"
+        "set \"PYTHONIOENCODING=utf-8\"\r\n"
         f'set "_OO_RUNTIME={target}"\r\n'
         # 不能用括号块：块内 %PYTHONPATH% 在解析期就展开，未定义时会拼出 "target;"
         # 尾空项（Python 会把它当成当前目录加入 sys.path）。分两行各自解析即可。
@@ -705,6 +759,62 @@ def _windows_launcher(py: str, target: str) -> str:
         f'"{py}" %*\r\n'
         "exit /b %ERRORLEVEL%\r\n"
     )
+
+
+def ensure_path_entry(launcher_path: Path) -> str:
+    """把启动器目录写入用户级 PATH（只做一次，失败不阻断初始化）。
+
+    问题背景：init.py 生成的 office-python.cmd 一直待在
+    %LOCALAPPDATA%\open-office-skill\bin，但从未进入 PATH，导致后续所有
+    ``office-python ...`` 调用报 CommandNotFoundException，Agent 只能逐个探测环境。
+
+    - Windows：改注册表 HKCU\Environment\Path（用户级，不需要管理员权限），
+      并广播 WM_SETTINGCHANGE，让新开的终端立刻生效；
+    - POSIX：写入 ~/.local/bin 的 PATH 片段（~/.profile / ~/.bashrc 已加入则跳过）。
+
+    返回状态字符串，供报告与 CLI 提示使用。
+    """
+    entry = str(launcher_path)
+    if is_windows():
+        try:
+            import winreg
+            key_path = r"Environment"
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0,
+                                winreg.KEY_READ | winreg.KEY_WRITE) as key:
+                try:
+                    current, _ = winreg.QueryValueEx(key, "Path")
+                except FileNotFoundError:
+                    current = ""
+                parts = [p for p in (current or "").split(";") if p]
+                if entry.lower() in (p.lower() for p in parts):
+                    return "already-present"
+                parts.append(entry)
+                winreg.SetValueEx(key, "Path", 0, winreg.REG_EXPAND_SZ, ";".join(parts))
+            # 通知系统环境变量已变更（新开的终端会重新读取 PATH）
+            try:
+                import ctypes
+                HWND_BROADCAST = 0xFFFF
+                WM_SETTINGCHANGE = 0x001A
+                ctypes.windll.user32.SendMessageTimeoutW(
+                    HWND_BROADCAST, WM_SETTINGCHANGE, 0, "Environment", 0, 1000, None)
+            except Exception:
+                pass
+            return "added"
+        except Exception as exc:          # 注册表不可写时不能阻断初始化
+            return f"failed: {exc}"
+    profile = Path.home() / ".profile"
+    line = f'export PATH="{entry}:$PATH"'
+    try:
+        text = profile.read_text(encoding="utf-8") if profile.exists() else ""
+        if line in text:
+            return "already-present"
+        with profile.open("a", encoding="utf-8") as fh:
+            if text and not text.endswith("\n"):
+                fh.write("\n")
+            fh.write(line + "\n")
+        return "added"
+    except OSError as exc:
+        return f"failed: {exc}"
 
 
 def install_launchers() -> list[Path]:
@@ -921,23 +1031,25 @@ def main() -> int:
     # 解释器自检
     #
     # 三条路径，按代价从低到高：
-    #   1) 版本过低              -> 必须换解释器，换不到就明确失败；
+    #   1) 版本过低              -> 先找本机更高版本解释器切换；找不到则进入「降级能力集」
+    #                              （只装纯 Python 的 xlsx/pdf 依赖），而不是直接判死；
     #   2) 版本够但无内置 wheel  -> 先尝试换到有内置包的版本（离线更快），
     #                              换不到也不阻断：直接联网安装即可（pip 很快）；
     #   3) 都满足                -> 走离线优先。
     #
-    # 只在「版本过低」时硬失败，避免把「结构上可行、只是没打包」的情况误判为不可用。
+    # 历史行为是「版本过低直接 return 3」，导致 Python 3.8/3.9 机器上 Agent 拿不到
+    # 任何工具、只能裸写 openpyxl；现在改为能力分级降级，至少保住 Excel/PDF 能力。
     if not python_version_ok():
         cand, reason = find_suitable_interpreter()
         if cand:
             print(f"[SWITCH] Python {sys.version.split()[0]} is too old; re-launching with {cand}")
             return _relaunch(cand)
-        print(f"[ERROR] Python {sys.version.split()[0]} is too old: "
-              f"{MIN_PYTHON[0]}.{MIN_PYTHON[1]}+ required.")
+        print(f"[DEGRADED] Python {sys.version.split()[0]} < "
+              f"{MIN_PYTHON[0]}.{MIN_PYTHON[1]}: 启用纯 Python 能力集 "
+              f"({', '.join(DEGRADED_PURE_PYTHON)})，Excel/PDF 可用，Word/PPT 不可用。")
         print(f"[HINT] {REQUIRED_PYTHON_HINT}")
-        return 3
 
-    if not _wheel_abi_available(abi_tag_of_runtime()):
+    if not degraded_mode() and not _wheel_abi_available(abi_tag_of_runtime()):
         cand, reason = find_suitable_interpreter()
         if cand:
             print(f"[SWITCH] Python {sys.version.split()[0]} has no bundled wheels; "
@@ -947,6 +1059,12 @@ def main() -> int:
         if not args.force_online:
             print(f"[INFO] no bundled wheels for {abi_tag_of_runtime()}; "
                   f"will install from PyPI (network required)")
+            args.force_online = True
+    elif degraded_mode():
+        # 降级模式：低版本解释器的 ABI 与内置 cp312 包不匹配，只能联网安装纯 Python 依赖
+        if not args.force_online:
+            print(f"[INFO] Python {sys.version.split()[0]} 使用纯 Python 能力集，"
+                  f"内置包 ABI 不匹配，走联网安装")
             args.force_online = True
 
     # 升级路径：旧共享 runtime 若 ABI 兼容，直接迁移，免去重新下载
@@ -987,6 +1105,11 @@ def main() -> int:
             print(f"    hint: {status['hint']}")
     print(f"[CHECK] Python packages to install: {', '.join(missing) if missing else 'none'}"
           + (" (from ready-cache)" if cache_hit else ""))
+
+    # 明确提示 wheel 目录缺失：Windows ARM64 目前没有内置目录，会静默走联网，需说明原因
+    if missing and not args.check_only and not (wheels_dir / wheel_platform_dir(arch)).is_dir():
+        print(f"[WARN] 没有内置 wheels/{wheel_platform_dir(arch)} 目录："
+              f"该平台将走联网安装（Windows ARM64 暂未打包离线 wheels）。")
 
     if missing and not args.check_only:
         pip_ok, pip_msg = ensure_pip()
@@ -1034,6 +1157,9 @@ def main() -> int:
 
     if python_missing:
         status = "PYTHON_RUNTIME_INCOMPLETE"
+    elif degraded_mode():
+        # 低版本 Python 只有纯 Python 能力集：不是完全就绪，但 Excel/PDF 可用
+        status = "DEGRADED_CORE"
     elif system_missing:
         status = "SYSTEM_RUNTIME_MISSING" if args.strict else "CORE_READY"
     else:
@@ -1042,7 +1168,12 @@ def main() -> int:
     after = dir_size(PY_TARGET)
     # 只要四件套 Python 能力可用就生成启动器，不被系统工具连带阻断
     launchers = install_launchers() if status != "PYTHON_RUNTIME_INCOMPLETE" else []
-    if status in ("READY", "CORE_READY", "SYSTEM_RUNTIME_MISSING") and not args.check_only:
+    path_entry_status = "skipped"
+    if launchers and not args.check_only:
+        # 启动器只写文件不会自动生效：把 bin 目录加入用户级 PATH，
+        # 否则 Agent 调用 `office-python` 会直接 CommandNotFoundException。
+        path_entry_status = ensure_path_entry(BIN_DIR)
+    if status in ("READY", "CORE_READY", "SYSTEM_RUNTIME_MISSING", "DEGRADED_CORE") and not args.check_only:
         write_ready_cache(arch, py_rows)
     report = {
         "status": status,
@@ -1060,12 +1191,18 @@ def main() -> int:
         "degraded_capabilities": [
             CAPABILITY_REQUIREMENTS[name] for name in system_missing if name in CAPABILITY_REQUIREMENTS
         ],
+        "degraded_python_mode": degraded_mode(),
+        "available_capabilities": (
+            ["xlsx_read_write", "pdf_read_write"] if degraded_mode()
+            else ["docx", "xlsx", "pptx", "pdf"]
+        ),
         "python_runtime_mib": mib(after),
         "python_runtime_delta_mib": mib(max(0, after - before)),
         "runtime_path": str(PY_TARGET),
         "runtime_base": str(RUNTIME_ROOT / "python"),
         "launcher_dir": str(BIN_DIR),
         "launchers": [str(p) for p in launchers],
+        "path_entry_status": path_entry_status,
         "wheels_exist": {
             "any": (wheels_dir / "any").is_dir(),
             "shared_dir": shared_wheel_dir(arch),
@@ -1079,10 +1216,18 @@ def main() -> int:
           + (" cache=hit" if cache_hit else "") + f"; report={REPORT_DIR / 'init.md'}")
 
     if python_missing:
-        print("[ERROR] Python 依赖未就绪，四件套不可用。请检查网络或用 --force-online 重试。")
+        if degraded_mode():
+            print("[ERROR] 纯 Python 能力集（openpyxl/pypdf）未就绪。请检查网络或用 --force-online 重试。")
+        else:
+            print("[ERROR] Python 依赖未就绪，四件套不可用。请检查网络或用 --force-online 重试。")
         return 2
+    if status == "DEGRADED_CORE":
+        print("[WARN] 当前 Python "
+              f"{sys.version_info.major}.{sys.version_info.minor} 低于推荐版本，已启用降级能力集："
+              "Excel/PDF 读写可用，Word/PPT 不可用。")
+        print("[HINT] 升级到 Python 3.10+ 可解锁完整四件套（见上方 HINT）。")
     if system_missing:
-        print(f"[WARN] 四件套读写已可用（CORE_READY）；以下扩展能力降级：{', '.join(system_missing)}")
+        print(f"[WARN] 四件套读写已可用（{status}）；以下扩展能力降级：{', '.join(system_missing)}")
         for name in system_missing:
             hint = system[name].get("hint")
             if hint:
@@ -1091,6 +1236,8 @@ def main() -> int:
     init_cmd = "py -3 auto/init.py" if os_family() == "windows" else "python3 auto/init.py"
     if status == "PYTHON_RUNTIME_INCOMPLETE":
         print(f"[NEXT] 依赖未就绪：重跑 `{init_cmd}`，仍失败则加 --force-online")
+    elif status == "DEGRADED_CORE":
+        print("[NEXT] 降级模式已就绪：可用 xlsx_* / pdf_* 工具；升级 Python 3.10+ 解锁全量")
     elif system_missing:
         print("[NEXT] 四件套已可用；需要转换/渲染时按上面 hint 安装对应工具")
     else:
@@ -1098,16 +1245,17 @@ def main() -> int:
 
     if launchers:
         print(f"[QUICKSTART] launchers ready: {', '.join(str(p) for p in launchers)}")
+        print(f"[QUICKSTART] PATH entry: {path_entry_status} ({BIN_DIR})")
         if os_family() == "windows":
-            print(f'[QUICKSTART] set "PATH={BIN_DIR};%PATH%"')
+            print(f'[QUICKSTART] 当前终端立即生效: set "PATH={BIN_DIR};%PATH%"')
         else:
-            print(f'[QUICKSTART] export PATH="{BIN_DIR}:$PATH"')
+            print(f'[QUICKSTART] 当前终端立即生效: export PATH="{BIN_DIR}:$PATH"')
         print("[QUICKSTART] office-python --version")
         print(f"[QUICKSTART] office-run {SKILL_ROOT / 'scripts' / 'common' / 'smoke.py'}")
         print(f"[QUICKSTART] office-python {SKILL_ROOT / 'scripts' / 'cli' / 'office_cli.py'} "
               f"--tool doctor --params {_params_literal('{}')}")
 
-    if status in ("READY", "CORE_READY"):
+    if status in ("READY", "CORE_READY", "DEGRADED_CORE"):
         return 0
     if status == "SYSTEM_RUNTIME_MISSING":
         return 2

@@ -10,13 +10,47 @@ license: MIT
 
 ## 调用与输出
 
-所有能力共用一个入口，`--tool` 选工具，`--params` 传 JSON 对象，`--pretty` 可选：
+所有能力共用一个入口，`--tool` 选工具，`--params` 传 JSON 对象（或 `--params-file` 传文件），`--pretty` 可选：
 
 ```bash
 office-python scripts/cli/office_cli.py --tool <工具名> --params '<JSON对象>' [--pretty]
 ```
 
 输出固定为 `{"ok": true, "tool": "...", "data": {...}, "error": null}`。**仅在 `ok=true` 时读 `data`**；`ok=false` 时看 `error`。
+
+### 启动器（`office-python`）不在 PATH 时先做这一件事
+
+初始化后，`office-python` 位于用户级启动器目录（POSIX `~/.local/bin`，Windows `%LOCALAPPDATA%\open-office-skill\bin`），
+`auto/init.py` 会把它写入用户级 PATH，**但当前已打开的终端不一定立即生效**。
+
+如果 `office-python` 报「不是内部或外部命令 / command not found」，按顺序做：
+
+1. 直接做一次引导（会自动安装依赖并写入 PATH，缺 Python 也会自动下载便携 3.12）：
+   ```bat
+   :: Windows（PowerShell 或 cmd）
+   auto\bootstrap.cmd
+   ```
+   ```bash
+   sh auto/bootstrap.sh          # macOS / Linux
+   ```
+2. 还不行就在当前会话补一次 PATH（不需要重装）：
+   ```bat
+   set "PATH=%LOCALAPPDATA%\open-office-skill\bin;%PATH%"                 :: Windows cmd
+   $env:PATH="$env:LOCALAPPDATA\open-office-skill\bin;$env:PATH"          :: PowerShell
+   ```
+   ```bash
+   export PATH="$HOME/.local/bin:$PATH"                                    # POSIX
+   ```
+3. **不要**在「命令不存在」时逐个探测目录、`py -0p`、wheels 列表来判断环境——
+   直接跑 `auto\bootstrap.cmd` 或 `python auto/init.py`，它会一次性完成解释器选择与依赖安装。
+
+### 一次把所有环境信息查清（替代逐个探测）
+
+需要一次性得到「解释器 / 启动器 / 依赖 / 系统工具」全貌时，用内置探针：
+
+```bash
+python scripts/common/runtime_probe.py
+```
 
 ## 首次使用：先看环境
 
@@ -30,6 +64,7 @@ office-python scripts/cli/office_cli.py --tool quickstart --params '{}' --pretty
 | --- | --- | --- |
 | `READY` | 全部就绪 | 直接调用工具 |
 | `CORE_READY` | 四件套读写可用，仅转换/渲染降级 | 直接调用工具；需要转换时再装系统工具 |
+| `DEGRADED_PURE_PYTHON` | Python < 3.10：只有纯 Python 能力集 | 可用 `xlsx_*` / `pdf_*`；`docx_*` / `pptx_*` 不可用 |
 | `NEED_PYTHON_DEPS` | Python 依赖缺失 | 按 `minimal_steps` 跑一次 `auto/init.py` |
 
 `CORE_READY` **不影响任何创建、检查、编辑、格式化操作**，只影响 Office↔PDF 转换与 PDF 渲染。
@@ -40,9 +75,13 @@ office-python scripts/cli/office_cli.py --tool quickstart --params '{}' --pretty
 | --- | --- |
 | **3.12（推荐）** | 内置离线包按此版本打包，**完全可离线安装** |
 | 3.10 / 3.11 / 3.13+ | 可用，但走在线安装（约 7 秒，需联网） |
-| < 3.10 | **不支持**（Pillow 12.x 硬性要求），初始化会明确拒绝 |
+| 3.8 / 3.9 | **降级可用**：只装纯 Python 能力集（openpyxl / XlsxWriter / pypdf），`xlsx_*` 与 `pdf_*` 可用，`docx_*` / `pptx_*` 不可用 |
 
-初始化器会自动处理版本问题：若当前 Python 没匹配的内置包，会先尝试切换到本机已安装的 3.12；切换不到就直接联网安装，不需要人工判断。
+初始化器会自动处理版本问题：若当前 Python 没匹配的内置包，会先尝试切换到本机已安装的 3.12；切换不到就直接联网安装；低版本（3.8/3.9）进入降级能力集，不会直接拒绝。
+
+**低版本（3.8/3.9）怎么做 Excel 任务**：直接使用 `xlsx_create` / `xlsx_inspect` / `xlsx_format` / `xlsx_analyze`
+（它们只依赖 openpyxl），不需要自己写 openpyxl 脚本，也不要因为 `docx_*` 不可用就放弃整个 Skill。
+如果任务只需要 Excel，走 `xlsx_*`；如果要 Word/PPT，先升级 Python 到 3.10+。
 
 ```bash
 python3 auto/init.py                    # 离线优先；自动选解释器
@@ -67,7 +106,27 @@ cmd / PowerShell 不剥离单引号，`--params '{}'` 会被原样传入导致 J
 office-python scripts\cli\office_cli.py --tool quickstart --params "{}"
 ```
 
+参数里带引号、路径含空格或 `$` 时，**优先用 `--params-file`**（把 JSON 写到文件再传路径），
+避免 PowerShell 二次解析引号导致参数被吃（如 `python -c "..."` 被拆散）：
+
+```bat
+office-python scripts\cli\office_cli.py --tool xlsx_create --params-file params.json
+```
+
 CLI 已做兼容：即使传成 `'{}'` 也会自动剥离成对的外层引号，不必担心复制报错。
+
+### 中文输出乱码（Windows 控制台）
+
+Windows 控制台默认 cp936，直接运行 Python 打印中文会乱码。用启动器 `office-python` 时已内置
+`PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8`；如果是直接 `python scripts/...`，请先设置：
+
+```bat
+set PYTHONUTF8=1
+set PYTHONIOENCODING=utf-8
+```
+```powershell
+$env:PYTHONUTF8='1'; $env:PYTHONIOENCODING='utf-8'; [Console]::OutputEncoding=[Text.Encoding]::UTF8
+```
 
 ### 环境体检
 
