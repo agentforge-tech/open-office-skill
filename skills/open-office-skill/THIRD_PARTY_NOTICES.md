@@ -1,6 +1,6 @@
 # Third-party notices
 
-`open-office-skill` itself is clean-room original code released under the MIT License.
+`ags-open-office-skill` itself is clean-room original code released under the MIT License.
 It does not contain source code, prompt text, workflow text, or documentation copied from Anthropic
 Skills, appautomaton/document-SKILLs, or other third-party Agent Skill repositories.
 

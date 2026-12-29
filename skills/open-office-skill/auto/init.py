@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-open-office-skill 自适应初始化器（跨平台版）
+ags-open-office-skill 自适应初始化器（跨平台版）
 
 安装策略（优先级从高到低）：
   1. 【本地离线】优先从 skill 内置 wheels 目录安装（按平台标签 + any 通用目录）
@@ -67,12 +67,16 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from common.platform_support import (  # noqa: E402
+    configure_stdio,
     find_tool,
     interpreter_tag,
+    is_slow_network,
     is_windows,
+    launcher_dir,
     missing_tool_hint,
     os_family,
     path_sep,
+    pip_index_mirrors,
     runtime_abi_compatible,
 )
 
@@ -167,6 +171,19 @@ def _candidate_interpreters() -> list[str]:
         for hit in sorted(Path("/").glob(pattern.lstrip("/")), reverse=True):
             if hit.is_file() and os.access(hit, os.X_OK):
                 found.append(str(hit))
+
+    # Windows 官方安装器默认目录（安装时未勾选 Add to PATH 时 PATH 里找不到）
+    if is_windows():
+        local_app = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        program_files = os.environ.get("ProgramFiles") or r"C:\Program Files"
+        for pattern in (
+            f"{local_app}\\Programs\\Python\\Python3*\\python.exe",
+            f"{program_files}\\Python3*\\python.exe",
+            r"C:\Python3*\python.exe",
+        ):
+            for hit in sorted(Path("/").glob(pattern.replace("\\", "/").lstrip("/")), reverse=True):
+                if hit.is_file():
+                    found.append(str(hit))
     return found
 
 
@@ -501,6 +518,36 @@ def write_ready_cache(arch: str, py_rows: list[dict]) -> None:
         pass
 
 
+def pip_available() -> bool:
+    """当前解释器是否带有可用 pip（便携 Python / 精简安装可能缺 pip）。"""
+    try:
+        p = subprocess.run([sys.executable, "-m", "pip", "--version"],
+                           capture_output=True, text=True, timeout=30,
+                           encoding="utf-8", errors="replace")
+        return p.returncode == 0
+    except Exception:
+        return False
+
+
+def ensure_pip() -> tuple[bool, str]:
+    """确保 ``python -m pip`` 可用；缺失时用内置 ensurepip 补装。
+
+    便携 Python（python-build-standalone）若裁剪了 ensurepip/pip，后续
+    ``pip install`` 会直接报 No module named pip，导致整个初始化失败。
+    """
+    if pip_available():
+        return True, "pip ok"
+    try:
+        p = subprocess.run([sys.executable, "-m", "ensurepip", "--upgrade"],
+                           capture_output=True, text=True, timeout=300,
+                           encoding="utf-8", errors="replace")
+        if p.returncode == 0 and pip_available():
+            return True, "pip bootstrapped via ensurepip"
+        return False, f"ensurepip failed: {(p.stderr or p.stdout or '')[-400:]}"
+    except Exception as exc:
+        return False, f"ensurepip error: {exc}"
+
+
 def build_pip_base_cmd() -> list[str]:
     return [
         sys.executable, "-m", "pip", "install",
@@ -573,13 +620,35 @@ def install_from_local(specs: list[str], arch: str) -> tuple[bool, str]:
     return False, f"offline install failed: {out}"
 
 
-def install_from_internet(specs: list[str]) -> tuple[bool, str]:
-    """联网兜底：从 PyPI 安装。"""
-    cmd = build_pip_base_cmd() + list(specs)
-    ok, out = pip_install(cmd, python_env())
-    if ok:
-        return True, "online install ok via PyPI"
-    return False, f"online install failed: {out}"
+def install_from_internet(specs: list[str], index_url: str | None = None) -> tuple[bool, str]:
+    """联网兜底：按国内镜像优先的顺序尝试安装。
+
+    中国网络环境下官方 PyPI 常常很慢或超时，因此默认依次尝试
+    ``platform_support.PIP_INDEX_MIRRORS``（清华 / 阿里云 / 腾讯云 → 官方）。
+    任一镜像成功即返回；全部失败时把最后一次输出带回给调用方。
+    可用 ``--pip-index`` 或环境变量 ``OPEN_OFFICE_PIP_INDEX`` 指定优先源。
+    """
+    indexes = [index_url] if index_url else pip_index_mirrors()
+    failures: list[str] = []
+    for idx in indexes:
+        cmd = build_pip_base_cmd() + [
+            "-i", idx, "--trusted-host", _trusted_host(idx),
+            "--timeout", "20", "--retries", "1",
+        ] + list(specs)
+        ok, out = pip_install(cmd, python_env())
+        if ok:
+            return True, f"online install ok via {idx}"
+        failures.append(f"{idx}: {out[-200:]}")
+    return False, "online install failed: " + " | ".join(failures)
+
+
+def _trusted_host(index_url: str) -> str:
+    """从 index URL 提取 host，供 pip ``--trusted-host`` 在证书缺失时使用。"""
+    from urllib.parse import urlparse
+    try:
+        return urlparse(index_url).netloc or index_url
+    except ValueError:
+        return index_url
 
 
 def dir_size(path: Path) -> int:
@@ -599,26 +668,42 @@ def mib(n: int) -> float:
     return round(n / 1024 / 1024, 2)
 
 
-BIN_DIR = Path.home() / ".local" / "bin"
+BIN_DIR = launcher_dir()
 
 
 def _posix_launcher(py: str, target: str) -> str:
-    """POSIX sh 启动器内容。"""
+    """POSIX sh 启动器内容。
+
+    用 ``${PYTHONPATH:+:...}`` 而不是 ``target:${PYTHONPATH:-}``：后者在
+    PYTHONPATH 为空时会留下一个尾冒号，Python 会把空项解析成当前目录并插入
+    sys.path，可能被同名脚本遮蔽标准库/依赖包（runtime.py 就专门清掉空项）。
+    """
     import shlex
     return (
         "#!/bin/sh\n"
         "# open-office-skill runtime launcher (generated by auto/init.py)\n"
-        f'PYTHONPATH="{shlex.quote(target)}:${{PYTHONPATH:-}}" exec {shlex.quote(py)} "$@"\n'
+        f'PYTHONPATH="{shlex.quote(target)}${{PYTHONPATH:+:$PYTHONPATH}}" exec {shlex.quote(py)} "$@"\n'
     )
 
 
 def _windows_launcher(py: str, target: str) -> str:
-    """Windows .cmd 启动器内容（PYTHONPATH 用分号分隔）。"""
+    """Windows .cmd 启动器内容（PYTHONPATH 用分号分隔）。
+
+    仅当已有 PYTHONPATH 时才追加；否则 ``target;`` 的空项会被 Python 当作
+    当前目录加入 sys.path。全部使用 ASCII 文本，避免 cmd 按 cp936 解析 UTF-8 乱码。
+    """
     return (
         "@echo off\r\n"
         "rem open-office-skill runtime launcher (generated by auto/init.py)\r\n"
-        f'set "PYTHONPATH={target};%PYTHONPATH%"\r\n'
+        "setlocal\r\n"
+        "set \"PYTHONUTF8=1\"\r\n"
+        f'set "_OO_RUNTIME={target}"\r\n'
+        # 不能用括号块：块内 %PYTHONPATH% 在解析期就展开，未定义时会拼出 "target;"
+        # 尾空项（Python 会把它当成当前目录加入 sys.path）。分两行各自解析即可。
+        "if defined PYTHONPATH set \"PYTHONPATH=%_OO_RUNTIME%;%PYTHONPATH%\"\r\n"
+        "if not defined PYTHONPATH set \"PYTHONPATH=%_OO_RUNTIME%\"\r\n"
         f'"{py}" %*\r\n'
+        "exit /b %ERRORLEVEL%\r\n"
     )
 
 
@@ -642,7 +727,8 @@ def install_launchers() -> list[Path]:
     for name in ("office-python", "office-run"):
         p = BIN_DIR / f"{name}{suffix}"
         try:
-            p.write_text(content, encoding="utf-8", newline="" if windows else None)
+            with open(p, "w", encoding="utf-8", newline="" if windows else None) as fh:
+                fh.write(content)
             if not windows:
                 p.chmod(0o755)
             created.append(p)
@@ -651,11 +737,31 @@ def install_launchers() -> list[Path]:
     return created
 
 
+def _params_literal(body: str = "{}") -> str:
+    """按当前平台生成可直接复制的 ``--params`` 参数（POSIX 单引号 / Windows 双引号）。
+
+    cmd / PowerShell 不会剥离单引号，文档里照抄 ``'{}'`` 会原样传给 Python 导致
+    JSON 解析失败，因此 Windows 下统一用双引号。
+    """
+    if os_family() == "windows":
+        return '"' + body.replace('"', '\\"') + '"'
+    return "'" + body.replace("'", "'\\''") + "'"
+
+
+def _code_fence() -> str:
+    """命令示例使用的代码块语言标记（Windows 用 bat，其余 bash）。"""
+    return "bat" if os_family() == "windows" else "bash"
+
+
 def write_report(report: dict) -> None:
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     (REPORT_DIR / "init.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     system = report.get("system") or {}
     python_rows = report.get("python") or []
+    # 从报告行推导缺失依赖，不能引用 main() 的局部变量（否则依赖缺失分支会 NameError）
+    python_missing = [row.get("name") for row in python_rows if not row.get("ok")]
+    fence = _code_fence()
+    params_empty = _params_literal("{}")
     lines = [
         "# OpenOffice Skill initialization report (adaptive, cross-platform)",
         "",
@@ -685,28 +791,43 @@ def write_report(report: dict) -> None:
     lines += ["", "## Quick start", ""]
     lines.append("环境就绪后，无需手动设置 PYTHONPATH，直接使用便捷启动器：")
     lines.append("")
-    lines.append("```bash")
-    launcher_dir = report.get("launcher_dir", str(BIN_DIR))
+    lines.append(f"```{fence}")
+    launcher_path = report.get("launcher_dir", str(BIN_DIR))
     if os_family() == "windows":
-        lines.append(f'set "PATH={launcher_dir};%PATH%"')
+        lines.append(f'set "PATH={launcher_path};%PATH%"')
     else:
-        lines.append(f'export PATH="{launcher_dir}:$PATH"')
+        lines.append(f'export PATH="{launcher_path}:$PATH"')
+    smoke_script = SKILL_ROOT / "scripts" / "common" / "smoke.py"
+    cli_script = SKILL_ROOT / "scripts" / "cli" / "office_cli.py"
+    windows = os_family() == "windows"
+    # Windows 路径常含空格（用户名 / Program Files），路径参数必须加引号
+    smoke_arg = f'"{smoke_script}"' if windows else str(smoke_script)
+    cli_arg = f'"{cli_script}"' if windows else str(cli_script)
     lines.append("office-python --version")
-    lines.append(f"office-run {SKILL_ROOT / 'scripts' / 'common' / 'smoke.py'}   # 一键验证四格式可用")
+    if windows:
+        lines.append(f"office-run {smoke_arg}")
+    else:
+        lines.append(f"office-run {smoke_arg}   # 一键验证四格式可用")
     lines.append("```")
     lines.append("")
     lines.append("四件套统一 CLI（推荐）：")
     lines.append("")
-    lines.append("```bash")
-    lines.append(f"office-python {SKILL_ROOT / 'scripts' / 'cli' / 'office_cli.py'} --tool list_tools --params '{{}}'")
+    lines.append(f"```{fence}")
+    lines.append(f"office-python {cli_arg} --tool list_tools --params {params_empty}")
     lines.append("```")
     lines.append("")
     lines.append("等效于系统 Python 的替代写法：")
     lines.append("")
-    lines.append("```bash")
-    lines.append(f'export PYTHONPATH="{report.get("runtime_path")}"')
-    lines.append(f"python3 {SKILL_ROOT / 'scripts' / 'common' / 'smoke.py'}")
-    lines.append("```")
+    if os_family() == "windows":
+        lines.append("```bat")
+        lines.append(f'set "PYTHONPATH={report.get("runtime_path")}"')
+        lines.append(f'python "{SKILL_ROOT / "scripts" / "common" / "smoke.py"}"')
+        lines.append("```")
+    else:
+        lines.append("```bash")
+        lines.append(f'export PYTHONPATH="{report.get("runtime_path")}"')
+        lines.append(f"python3 {SKILL_ROOT / 'scripts' / 'common' / 'smoke.py'}")
+        lines.append("```")
 
     # 下一步最小步骤：按状态只给必要动作，避免用户面对一屏说明不知从哪开始
     lines += ["", "## Next step", ""]
@@ -715,10 +836,17 @@ def write_report(report: dict) -> None:
     if status_now == "PYTHON_RUNTIME_INCOMPLETE":
         lines.append("**Python 依赖未就绪，四件套不可用。** 先修复依赖：")
         lines.append("")
-        lines.append("```bash")
-        lines.append("python3 auto/init.py            # 重试（离线优先）")
-        lines.append("python3 auto/init.py --force-online   # 仍失败则强制联网")
-        lines.append("```")
+        if os_family() == "windows":
+            lines.append("```bat")
+            lines.append("auto\\bootstrap.cmd                   :: 一键引导（缺 Python 也能用）")
+            lines.append("py -3 auto/init.py                   :: 重试（离线优先）")
+            lines.append("py -3 auto/init.py --force-online    :: 仍失败则强制联网")
+            lines.append("```")
+        else:
+            lines.append("```bash")
+            lines.append("python3 auto/init.py            # 重试（离线优先）")
+            lines.append("python3 auto/init.py --force-online   # 仍失败则强制联网")
+            lines.append("```")
         if python_missing:
             lines.append("")
             lines.append(f"缺失：{', '.join(python_missing)}")
@@ -729,14 +857,14 @@ def write_report(report: dict) -> None:
             hint = (system.get(name) or {}).get("hint") or missing_tool_hint(name)
             lines.append(f"- `{name}`：`{hint}`")
         lines.append("")
-        lines.append("```bash")
-        lines.append("office-python scripts/cli/office_cli.py --tool quickstart --params '{}'")
+        lines.append(f"```{fence}")
+        lines.append(f"office-python scripts/cli/office_cli.py --tool quickstart --params {params_empty}")
         lines.append("```")
     else:
         lines.append("**环境完全就绪**，可直接开始：")
         lines.append("")
-        lines.append("```bash")
-        lines.append("office-python scripts/cli/office_cli.py --tool list_tools --params '{}'")
+        lines.append(f"```{fence}")
+        lines.append(f"office-python scripts/cli/office_cli.py --tool list_tools --params {params_empty}")
         lines.append("```")
 
     (REPORT_DIR / "init.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -773,6 +901,7 @@ def _interpreter_ready() -> bool:
 
 
 def main() -> int:
+    configure_stdio()  # Windows 控制台默认 cp936，打印中文/箭头符号会崩
     parser = argparse.ArgumentParser(
         description="Adaptive OpenOffice Skill initializer (offline-first, PyPI fallback, macOS/Linux/Windows).")
     parser.add_argument("--check-only", action="store_true", help="Only inspect; never install.")
@@ -783,6 +912,8 @@ def main() -> int:
                         help="Fail if any system tool (soffice/pandoc/poppler) is missing.")
     parser.add_argument("--wheels-dir", default=str(WHEELS_DIR), help="Path to wheels directory.")
     parser.add_argument("--force-check", action="store_true", help="Ignore ready-cache and re-verify all dependencies.")
+    parser.add_argument("--pip-index", default=None,
+                        help="Preferred pip index URL (default: China mirrors first, then PyPI).")
     args = parser.parse_args()
 
     start = time.monotonic()
@@ -858,6 +989,9 @@ def main() -> int:
           + (" (from ready-cache)" if cache_hit else ""))
 
     if missing and not args.check_only:
+        pip_ok, pip_msg = ensure_pip()
+        if not pip_ok:
+            print(f"[WARN] pip unavailable: {pip_msg}")
         if not args.force_online:
             local_covers = set(available_local_specs(arch))
             local_missing = [s for s in missing if _norm(s.split("==", 1)[0]) in local_covers]
@@ -881,14 +1015,14 @@ def main() -> int:
                         missing = remaining
             if missing:
                 print(f"[INSTALL] fallback to PyPI for: {', '.join(missing)}")
-                ok, info = install_from_internet(missing)
+                ok, info = install_from_internet(missing, args.pip_index)
                 print(f"[INSTALL] online attempt -> {'OK' if ok else 'FAIL'} ({info[:160]})")
                 if ok:
                     network_install = True
                     install_mode = install_mode + "+online" if install_mode != "none" else "online"
         else:
-            print("[INSTALL] force-online: installing all from PyPI")
-            ok, info = install_from_internet(missing)
+            print("[INSTALL] force-online: installing all from mirrors/PyPI")
+            ok, info = install_from_internet(missing, args.pip_index)
             print(f"[INSTALL] online attempt -> {'OK' if ok else 'FAIL'} ({info[:160]})")
             network_install = ok
             install_mode = "online"
@@ -954,8 +1088,9 @@ def main() -> int:
             if hint:
                 print(f"       {name}: {hint}")
 
+    init_cmd = "py -3 auto/init.py" if os_family() == "windows" else "python3 auto/init.py"
     if status == "PYTHON_RUNTIME_INCOMPLETE":
-        print("[NEXT] 依赖未就绪：重跑 `python3 auto/init.py`，仍失败则加 --force-online")
+        print(f"[NEXT] 依赖未就绪：重跑 `{init_cmd}`，仍失败则加 --force-online")
     elif system_missing:
         print("[NEXT] 四件套已可用；需要转换/渲染时按上面 hint 安装对应工具")
     else:
@@ -970,7 +1105,7 @@ def main() -> int:
         print("[QUICKSTART] office-python --version")
         print(f"[QUICKSTART] office-run {SKILL_ROOT / 'scripts' / 'common' / 'smoke.py'}")
         print(f"[QUICKSTART] office-python {SKILL_ROOT / 'scripts' / 'cli' / 'office_cli.py'} "
-              f"--tool doctor --params '{{}}'")
+              f"--tool doctor --params {_params_literal('{}')}")
 
     if status in ("READY", "CORE_READY"):
         return 0

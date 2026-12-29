@@ -50,6 +50,21 @@ def path_sep() -> str:
 
 
 # --------------------------------------------------------------------------- #
+# 用户级安装目录（启动器）
+# --------------------------------------------------------------------------- #
+def launcher_dir() -> Path:
+    """``office-python`` / ``office-run`` 启动器的统一安装目录。
+
+    POSIX：``~/.local/bin``；Windows：``~/AppData/Local/open-office-skill/bin``
+    （Windows 的 ``~/.local/bin`` 不在 PATH 约定里，且用户不一定有权限写系统目录）。
+    init / CLI / probe 必须共用这一处，否则「写到了这里、去那里找」会互相看不到。
+    """
+    if is_windows():
+        return Path.home() / "AppData" / "Local" / "open-office-skill" / "bin"
+    return Path.home() / ".local" / "bin"
+
+
+# --------------------------------------------------------------------------- #
 # Runtime 路径（按解释器隔离）
 # --------------------------------------------------------------------------- #
 def interpreter_tag() -> str:
@@ -135,11 +150,14 @@ _TOOL_CANDIDATES: dict[str, dict[str, list[str]]] = {
             "/Applications/LibreOffice.app/Contents/MacOS/soffice",
             str(Path.home() / "Applications/LibreOffice.app/Contents/MacOS/soffice"),
         ],
-        # Windows：默认装在 Program Files，PATH 中通常只有 soffice.com/exe 的快捷
+        # Windows：默认装在 Program Files。``soffice.com`` 是控制台入口，
+        # 会同步等待转换完成；``soffice.exe`` 是 GUI 包装，headless 下可能
+        # 先返回再写文件，因此把 .com 排在前面（缺失时仍会回退 .exe）。
         "windows": [
+            r"C:\Program Files\LibreOffice\program\soffice.com",
+            r"C:\Program Files (x86)\LibreOffice\program\soffice.com",
             r"C:\Program Files\LibreOffice\program\soffice.exe",
             r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
-            r"C:\Program Files\LibreOffice\program\soffice.com",
         ],
         "linux": [
             "/usr/bin/soffice",
@@ -273,3 +291,50 @@ def configure_stdio() -> None:
             reconfigure(encoding="utf-8", errors="replace")
         except (ValueError, OSError):
             pass
+
+
+# --------------------------------------------------------------------------- #
+# 国内镜像源（中国网络环境下的快速安装）
+# --------------------------------------------------------------------------- #
+#: pip 镜像源候选（按质量/可用性排序；官方 PyPI 作为最后兜底）。
+PIP_INDEX_MIRRORS: tuple[str, ...] = (
+    "https://pypi.tuna.tsinghua.edu.cn/simple",       # 清华 TUNA
+    "https://mirrors.aliyun.com/pypi/simple/",        # 阿里云
+    "https://mirrors.cloud.tencent.com/pypi/simple/", # 腾讯云
+    "https://pypi.org/simple",                        # 官方兜底
+)
+
+
+def pip_index_mirrors() -> list[str]:
+    """返回 pip 镜像候选列表（可被环境变量 ``OPEN_OFFICE_PIP_INDEX`` 覆盖为单个优先源）。"""
+    override = os.environ.get("OPEN_OFFICE_PIP_INDEX", "").strip()
+    if override:
+        return [override] + [m for m in PIP_INDEX_MIRRORS if m != override]
+    return list(PIP_INDEX_MIRRORS)
+
+
+def is_slow_network(platform_name: str | None = None) -> bool:
+    """是否建议优先走国内镜像。
+
+    判定依据：时区/语言环境（``Asia/Shanghai``、``zh_CN``）或环境变量
+    ``OPEN_OFFICE_CN_MIRROR=1``。无法判定时返回 False（先试官方）。
+    这不联网，纯本地判断，避免每次初始化都探测网络。
+    """
+    flag = os.environ.get("OPEN_OFFICE_CN_MIRROR", "").strip().lower()
+    if flag in ("1", "true", "yes", "on"):
+        return True
+    if flag in ("0", "false", "no", "off"):
+        return False
+    for var in ("LANG", "LC_ALL", "LC_MESSAGES"):
+        if "zh_" in os.environ.get(var, "").lower():
+            return True
+    try:
+        tz = os.environ.get("TZ", "")
+        if "Shanghai" in tz or "Chongqing" in tz:
+            return True
+        if Path("/etc/localtime").is_symlink():
+            if "Shanghai" in os.readlink("/etc/localtime"):
+                return True
+    except OSError:
+        pass
+    return False

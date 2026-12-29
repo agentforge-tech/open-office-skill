@@ -11,6 +11,7 @@ import json
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.runtime import libreoffice_profile_arg, require_command, run
@@ -57,6 +58,16 @@ def main():
         cmd = [require_command("soffice"), libreoffice_profile_arg(profile), "--headless", "--convert-to", args.to, "--outdir", str(workdir), str(source)]
         result = run(cmd, env=env)
         generated = workdir / f"{source.stem}.{_target_extension(args.to)}"
+        if not generated.exists():
+            # Windows 的 soffice.exe 是 GUI 包装，headless 下可能在写文件前就返回，
+            # 因此轮询等待输出落盘（最多 30s），而不是立刻判定失败。
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline and not generated.exists():
+                candidates = list(workdir.glob(f"{source.stem}.*"))
+                if len(candidates) == 1:
+                    generated = candidates[0]
+                    break
+                time.sleep(0.25)
         if not generated.exists():
             candidates = list(workdir.glob(f"{source.stem}.*"))
             if len(candidates) == 1:

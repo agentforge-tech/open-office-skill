@@ -132,7 +132,9 @@ class TestToolDiscovery(unittest.TestCase):
             with mock.patch.object(Path, "is_file", return_value=True):
                 found = ps.find_tool("soffice", platform_name="win32")
         self.assertIsNotNone(found)
-        self.assertIn("soffice.exe", found)
+        # win 候选优先 soffice.com（同步等待转换完成），缺失时才回退 .exe
+        self.assertTrue(found.endswith(("soffice.com", "soffice.exe")), found)
+        self.assertIn("soffice.com", found)
 
     def test_missing_returns_none_with_hint(self):
         with mock.patch("shutil.which", return_value=None):
@@ -340,7 +342,9 @@ class TestLauncherCrossPlatform(unittest.TestCase):
         self.assertEqual(len(created), 2)
         content = (self.tmp / "office-python").read_text(encoding="utf-8")
         self.assertTrue(content.startswith("#!/bin/sh"))
-        self.assertIn("${PYTHONPATH:-}", content)
+        # 用 ${PYTHONPATH:+:...} 避免 PYTHONPATH 为空时产生尾冒号（空项 = 当前目录）
+        self.assertIn("${PYTHONPATH:+:$PYTHONPATH}", content)
+        self.assertNotIn("${PYTHONPATH:-}", content)
         self.assertEqual(os.access(self.tmp / "office-python", os.X_OK), True)
 
     def test_windows_launcher_uses_semicolon(self):
@@ -352,6 +356,9 @@ class TestLauncherCrossPlatform(unittest.TestCase):
         content = (self.tmp / "office-python.cmd").read_text(encoding="utf-8")
         self.assertIn(";%PYTHONPATH%", content)
         self.assertIn("@echo off", content)
+        # PYTHONPATH 为空时不能写成 "target;"（空项会被当成当前目录）
+        self.assertIn("if defined PYTHONPATH", content)
+        self.assertIn("%ERRORLEVEL%", content)
 
     def test_launcher_contains_runtime_path(self):
         with mock.patch("init.is_windows", return_value=False):
@@ -489,6 +496,136 @@ class TestOfficeCli(unittest.TestCase):
         self.assertIn(env["data"]["status"],
                       ("READY", "CORE_READY", "PYTHON_RUNTIME_INCOMPLETE"))
         self.assertIn("suggested_fixes", env["data"])
+
+
+class TestWindowsBootstrap(unittest.TestCase):
+    """Windows 一键引导：缺 Python 也能初始化（bootstrap.cmd / bootstrap.ps1）。"""
+
+    def test_bootstrap_entrypoints_exist(self):
+        auto = SKILL / "auto"
+        self.assertTrue((auto / "bootstrap.ps1").is_file(), "缺少 PowerShell 引导脚本")
+        self.assertTrue((auto / "bootstrap.cmd").is_file(), "缺少 cmd 入口")
+        self.assertTrue((auto / "bootstrap.sh").is_file(), "缺少 POSIX 引导脚本")
+
+    def test_bootstrap_sh_points_to_existing_windows_script(self):
+        """bootstrap.sh 报错里提示的 auto/bootstrap.cmd 必须真实存在。"""
+        sh = (SKILL / "auto" / "bootstrap.sh").read_text(encoding="utf-8")
+        if "bootstrap.cmd" in sh:
+            self.assertTrue((SKILL / "auto" / "bootstrap.cmd").is_file())
+
+    def test_ps1_targets_windows_triples_and_portable_python(self):
+        ps1 = (SKILL / "auto" / "bootstrap.ps1").read_text(encoding="utf-8-sig")
+        # Windows 平台三元组
+        self.assertIn("x86_64-pc-windows-msvc", ps1)
+        self.assertIn("aarch64-pc-windows-msvc", ps1)
+        # 便携 Python 来源与回退
+        self.assertIn("python-build-standalone", ps1)
+        self.assertIn("registry.npmmirror.com", ps1)
+        self.assertIn("github.com/astral-sh/python-build-standalone", ps1)
+        # 缺 Python 时下载便携包的逻辑
+        self.assertIn("install_only", ps1)
+        self.assertIn("tar.gz", ps1)
+        # 调用初始化器
+        self.assertIn("init.py", ps1)
+
+    def test_cmd_forwards_to_ps1(self):
+        cmd = (SKILL / "auto" / "bootstrap.cmd").read_text(encoding="utf-8-sig")
+        self.assertIn("bootstrap.ps1", cmd)
+        self.assertIn("ExecutionPolicy Bypass", cmd)
+
+    def test_ps1_has_bom_for_windows_powershell_5(self):
+        """Windows PowerShell 5.1 读无 BOM 的 UTF-8 中文会乱码，必须带 BOM。"""
+        raw = (SKILL / "auto" / "bootstrap.ps1").read_bytes()
+        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), "bootstrap.ps1 应保存为 UTF-8 BOM")
+
+
+class TestCliParamsQuoting(unittest.TestCase):
+    """--params 在 Windows cmd / PowerShell 下不应因引号原样传入而解析失败。"""
+
+    @classmethod
+    def setUpClass(cls):
+        import office_cli
+        cls.cli = office_cli
+
+    def test_single_quoted_empty_object(self):
+        self.assertEqual(self.cli._normalize_cli_params("'{}'"), "{}")
+
+    def test_double_quoted_json_preserved(self):
+        self.assertEqual(self.cli._normalize_cli_params('"{\"a\": 1}"'), '{"a": 1}')
+
+    def test_plain_json_untouched(self):
+        self.assertEqual(self.cli._normalize_cli_params('{"input":"a.docx"}'),
+                         '{"input":"a.docx"}')
+
+    def test_inner_single_quotes_not_stripped(self):
+        """只剥离成对外层引号，JSON 内部内容不能动。"""
+        self.assertEqual(self.cli._normalize_cli_params('{"old":"a b","new":"c"}'),
+                         '{"old":"a b","new":"c"}')
+
+    def test_params_literal_platform_specific(self):
+        with mock.patch.object(self.cli, "os_family", return_value="windows"):
+            self.assertEqual(self.cli._params_literal("{}"), '"{}"')
+        with mock.patch.object(self.cli, "os_family", return_value="macos"):
+            self.assertEqual(self.cli._params_literal("{}"), "'{}'")
+
+    def test_windows_quickstart_uses_double_quotes(self):
+        with mock.patch.object(self.cli, "os_family", return_value="windows"), \
+             mock.patch.object(self.cli, "_locate_launcher", return_value="C:/bin/office-python.cmd"):
+            data = self.cli._quickstart()
+        joined = " ".join(data.get("minimal_steps", []))
+        self.assertNotIn("--params '{}'", joined)
+        self.assertIn('--params "{}"', joined)
+
+
+class TestWriteReportMissingDeps(unittest.TestCase):
+    """依赖缺失分支写报告不能抛 NameError（旧版引用了 main() 的局部变量）。"""
+
+    def test_write_report_with_missing_python(self):
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.object(ia, "REPORT_DIR", Path(td)):
+                ia.write_report({
+                    "status": "PYTHON_RUNTIME_INCOMPLETE",
+                    "platform": "windows",
+                    "python": [{"name": "python-docx", "expected": "1.2.0",
+                                "actual": None, "ok": False}],
+                    "system": {},
+                })
+            md = (Path(td) / "init.md").read_text(encoding="utf-8")
+            self.assertIn("PYTHON_RUNTIME_INCOMPLETE", md)
+            self.assertIn("python-docx", md)
+
+    def test_windows_report_mentions_bootstrap_cmd(self):
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.object(ia, "REPORT_DIR", Path(td)), \
+                 mock.patch.object(ia, "os_family", return_value="windows"):
+                ia.write_report({"status": "PYTHON_RUNTIME_INCOMPLETE",
+                                 "platform": "windows", "python": [], "system": {}})
+            md = (Path(td) / "init.md").read_text(encoding="utf-8")
+            self.assertIn("bootstrap.cmd", md)
+
+
+class TestEnsurePip(unittest.TestCase):
+    """便携 Python 可能缺 pip，初始化前必须能补装。"""
+
+    def test_pip_available_true(self):
+        with mock.patch("subprocess.run", return_value=mock.Mock(returncode=0)):
+            self.assertTrue(ia.pip_available())
+
+    def test_ensure_pip_bootstraps(self):
+        results = [mock.Mock(returncode=1), mock.Mock(returncode=0, stdout="", stderr=""),
+                   mock.Mock(returncode=0)]
+        with mock.patch("subprocess.run", side_effect=results) as m:
+            ok, msg = ia.ensure_pip()
+        self.assertTrue(ok, msg)
+        self.assertEqual(m.call_count, 3)
+        args = m.call_args_list[1][0][0]
+        self.assertIn("ensurepip", args)
+
+    def test_ensure_pip_reports_failure(self):
+        with mock.patch("subprocess.run", return_value=mock.Mock(returncode=1, stdout="", stderr="boom")):
+            ok, msg = ia.ensure_pip()
+        self.assertFalse(ok)
+        self.assertIn("ensurepip", msg)
 
 
 if __name__ == "__main__":

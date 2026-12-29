@@ -39,21 +39,21 @@
 一行命令直接从仓库下载打包好的 Skill（`curl` 直接从 GitHub 原始文件映射下载）：
 
 ```bash
-curl -fsSL -o open-office-skill.zip \
-  https://raw.githubusercontent.com/agentforge-tech/open-office-skill/master/skills/open-office-skill.zip
+curl -fsSL -o ags-open-office-skill.zip \
+  https://raw.githubusercontent.com/agentforge-tech/open-office-skill/master/skills/ags-ags-open-office-skill.zip
 
-unzip open-office-skill.zip -d "<你的 Agent/Sandbox Skills 目录>"
+unzip ags-open-office-skill.zip -d "<你的 Agent/Sandbox Skills 目录>"
 ```
 
-- 该 URL 直接映射仓库中的 `skills/open-office-skill.zip`（默认分支 `master`），一行命令即可下载安装。
-- 也可从仓库的 `skills/open-office-skill.zip` 或 Releases 直接下载；该 zip 已纳入版本管理。
+- 该 URL 直接映射仓库中的 `skills/ags-ags-open-office-skill.zip`（默认分支 `master`），一行命令即可下载安装。
+- 也可从仓库的 `skills/ags-ags-open-office-skill.zip` 或 Releases 直接下载；该 zip 已纳入版本管理。
 
 **从源码一键打包（可选）**
 
 ```bash
 git clone https://github.com/agentforge-tech/open-office-skill.git
-cd open-office-skill
-python3 bin/package_skills.py --force     # 产物：skills/open-office-skill.zip
+cd ags-open-office-skill
+python3 bin/package_skills.py --force     # 产物：skills/ags-ags-open-office-skill.zip
 ```
 
 ## 🚀 快速开始（初始化 + 冒烟）
@@ -61,12 +61,31 @@ python3 bin/package_skills.py --force     # 产物：skills/open-office-skill.zi
 **推荐 Python 3.12** —— 内置离线依赖包按 3.12 打包，可完全离线安装。
 3.10/3.11/3.13+ 也能用（走在线安装，约 7 秒）；低于 3.10 不支持。
 
+### macOS / Linux
+
 ```bash
-cd skills/open-office-skill
+cd skills/ags-open-office-skill
+sh auto/bootstrap.sh                    # 一键引导：缺 Python 时自动下载便携 3.12（离线 wheel 优先）
+# 或本机已有 Python 3.10+：
 python3 auto/init.py                    # 离线优先，内置 macOS/Windows/Linux wheel
-export PATH="$HOME/.local/bin:$PATH"    # Windows: set "PATH=%USERPROFILE%\.local\bin;%PATH%"
+export PATH="$HOME/.local/bin:$PATH"
 office-run scripts/common/smoke.py      # 四格式冒烟
 ```
+
+### Windows
+
+```bat
+cd skills\open-office-skill
+auto\bootstrap.cmd                                    :: 双击或 cmd 运行，缺 Python 也能用
+:: 等价于：powershell -ExecutionPolicy Bypass -File auto\bootstrap.ps1
+set "PATH=%USERPROFILE%\AppData\Local\open-office-skill\bin;%PATH%"
+office-python scripts\common\smoke.py
+```
+
+`bootstrap.cmd` / `bootstrap.ps1` 会：优先复用本机 Python 3.10+（`py` 启动器 / PATH / 官方安装目录兜底）；
+找不到就从 npmmirror（失败回退 GitHub）下载 python-build-standalone 便携 Python 3.12，解压即用、无需管理员权限；
+随后调用 `auto/init.py` 安装依赖（内置离线 wheel 优先，缺失走国内 pip 镜像）并生成 `office-python.cmd` / `office-run.cmd`。
+透传初始化器参数：`auto\bootstrap.cmd --force-online`、`--check-only`。
 
 初始化器会：按**解释器 ABI 隔离 runtime**（避免多版本 Python 混装导致 `lxml` 导入失败）、
 生成跨平台启动器（POSIX `.sh` / Windows `.cmd`）、并做**能力分级**——只缺转换或渲染工具时
@@ -107,7 +126,7 @@ office-python scripts/cli/office_cli.py --tool verify         --params '{"input"
 ```
 
 完整命令清单、必填参数与选型要点见
-[`skills/open-office-skill/SKILL.md`](skills/open-office-skill/SKILL.md)。
+[`skills/ags-open-office-skill/SKILL.md`](skills/open-office-skill/SKILL.md)。
 
 ## 🧪 四件套标准测试集
 
@@ -211,9 +230,9 @@ open-office-skill/
 ├── CHANGELOG.md / CHANGELOG.zh-CN.md
 ├── VERSION                         # 0.1.6
 ├── githooks/                       # pre-commit / pre-push：自动打包 Skill zip
-├── bin/package_skills.py           # 打包脚本 → skills/open-office-skill.zip
+├── bin/package_skills.py           # 打包脚本 → skills/ags-ags-open-office-skill.zip
 ├── docs/                           # 研究 / 设计 / 版本 / 迭代记录（仅仓库级）
-└── skills/open-office-skill/       # Agent 运行时 Skill（不含迭代记录）
+└── skills/ags-open-office-skill/       # Agent 运行时 Skill（不含迭代记录）
     ├── SKILL.md                    # 总入口与路由表
     ├── auto/  scripts/  examples/  test/  wheels/
     └── references/sop/             # docx/ xlsx/ pptx/ pdf/ + scenario/ + _meta/
@@ -221,19 +240,19 @@ open-office-skill/
 
 ## 🧑💻 开发者：提交即自动打包（Git Hooks）
 
-仓库内置 `githooks/`：commit / push 时自动把 `skills/open-office-skill` 打包到 `skills/open-office-skill.zip`。启用一次即可：
+仓库内置 `githooks/`：commit / push 时自动把 `skills/ags-open-office-skill` 打包到 `skills/ags-ags-open-office-skill.zip`。启用一次即可：
 
 ```bash
 git config core.hooksPath githooks
 ```
 
-- `pre-commit`：打包并把 `skills/open-office-skill.zip` 加入本次提交；
+- `pre-commit`：打包并把 `skills/ags-ags-open-office-skill.zip` 加入本次提交；
 - `pre-push`：推送前校验 zip 是否为最新，过期则拒绝推送（先提交再 push）。
 
 也可随时手动打包：
 
 ```bash
-python3 bin/package_skills.py --force       # 默认输出 skills/open-office-skill.zip
+python3 bin/package_skills.py --force       # 默认输出 skills/ags-ags-open-office-skill.zip
 python3 bin/package_skills.py --output-dir <目录> --force
 ```
 
@@ -245,7 +264,7 @@ python3 bin/package_skills.py --output-dir <目录> --force
 - 问题反馈 / 建议：GitHub Issues
 - English README：[README.en.md](README.en.md)
 - 能力详情与打包发布：[references/项目参考.md](references/项目参考.md)
-- 场景路由（运行时）：[skills/open-office-skill/references/sop/README.md](skills/open-office-skill/references/sop/README.md)
+- 场景路由（运行时）：[skills/ags-open-office-skill/references/sop/README.md](skills/open-office-skill/references/sop/README.md)
 
 ## License
 

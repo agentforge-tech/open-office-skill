@@ -16,7 +16,7 @@ _self_dir = str(Path(__file__).resolve().parent)
 sys.path = [p for p in sys.path if p not in ("", _self_dir)]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common.runtime import RUNTIME_PYTHON  # noqa: E402,F401
+from common.runtime import RUNTIME_PYTHON, find_tool  # noqa: E402,F401
 from pypdf import PdfReader  # noqa: E402
 
 
@@ -45,7 +45,7 @@ def _parse_margins(raw: str | float | int) -> tuple[float, float, float, float]:
 
 def bbox_margin_check(pdf_path: str, margins_raw) -> dict:
     """Use Poppler pdftotext -bbox to verify extracted text stays inside safe margins."""
-    exe = shutil.which("pdftotext")
+    exe = find_tool("pdftotext")  # 走统一探测：Windows 会查 Program Files 候选路径
     if not exe:
         return {"pass": False, "error": "pdftotext not found", "violations": []}
     top, right, bottom, left = _parse_margins(margins_raw)

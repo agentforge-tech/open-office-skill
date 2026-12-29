@@ -37,7 +37,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SKILL = HERE.parents[1] / "skills" / "open-office-skill"
+SKILL = HERE.parents[1] / "skills" / "ags-open-office-skill"
 CLI = SKILL / "scripts" / "cli" / "office_cli.py"
 COMMON = SKILL / "scripts" / "common"
 

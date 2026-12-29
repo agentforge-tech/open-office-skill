@@ -1,4 +1,4 @@
-# open-office-skill
+# ags-open-office-skill
 
 > Version: **0.1.6** · License: MIT
 

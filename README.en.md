@@ -30,24 +30,24 @@ AI Agents are moving from text generation to real office execution: understandin
 Download the packaged Skill in one command (the URL maps directly to the repository file):
 
 ```bash
-curl -fsSL -o open-office-skill.zip \
-  https://raw.githubusercontent.com/agentforge-tech/open-office-skill/master/skills/open-office-skill.zip
+curl -fsSL -o ags-open-office-skill.zip \
+  https://raw.githubusercontent.com/agentforge-tech/open-office-skill/master/skills/ags-ags-open-office-skill.zip
 
-unzip open-office-skill.zip -d "<your Agent/Sandbox skills directory>"
+unzip ags-open-office-skill.zip -d "<your Agent/Sandbox skills directory>"
 ```
 
-You can also download `skills/open-office-skill.zip` from the repository or Releases, or build it from source:
+You can also download `skills/ags-ags-open-office-skill.zip` from the repository or Releases, or build it from source:
 
 ```bash
 git clone https://github.com/agentforge-tech/open-office-skill.git
-cd open-office-skill
-python3 bin/package_skills.py --force     # outputs skills/open-office-skill.zip
+cd ags-open-office-skill
+python3 bin/package_skills.py --force     # outputs skills/ags-ags-open-office-skill.zip
 ```
 
 ## Quick start
 
 ```bash
-cd skills/open-office-skill
+cd skills/ags-open-office-skill
 python3 auto/init.py
 export PATH="$HOME/.local/bin:$PATH"
 office-run scripts/common/smoke.py
@@ -196,7 +196,7 @@ Repository-level research, retrospectives and version decisions live under `docs
 
 - Repository: https://github.com/agentforge-tech/open-office-skill
 - Issues: https://github.com/agentforge-tech/open-office-skill/issues
-- Runtime SOP router: [skills/open-office-skill/references/sop/README.md](skills/open-office-skill/references/sop/README.md)
+- Runtime SOP router: [skills/ags-open-office-skill/references/sop/README.md](skills/open-office-skill/references/sop/README.md)
 - Packaging & release: [references/项目参考.md](references/项目参考.md)
 
 ## License

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""open-office-skill 统一 CLI 入口。
+"""ags-open-office-skill 统一 CLI 入口。
 
 一个入口、一个 JSON 契约：``--tool`` 选工具，``--params`` 传 JSON 对象。
 
@@ -44,6 +44,7 @@ from platform_support import (  # noqa: E402
     configure_stdio,
     find_tool,
     interpreter_tag,
+    launcher_dir,
     missing_tool_hint,
     os_family,
     path_sep,
@@ -149,6 +150,32 @@ TOOLS: dict[str, dict[str, Any]] = {
                          "artifacts_dir": "--artifacts-dir"},
                "kind": "assert", "needs": ["soffice", "pdftoppm"]},
 }
+
+
+# --------------------------------------------------------------------------- #
+# 命令行兼容
+# --------------------------------------------------------------------------- #
+def _normalize_cli_params(raw: str) -> str:
+    """兼容 Windows cmd / PowerShell 原样传入的 shell 引号。
+
+    POSIX shell 会先吃掉单引号，Python 收到的是 ``{}``；而 cmd/PowerShell 不做
+    单引号剥离，文档里的 ``--params '{}'`` 会原样传成 ``'{}'``（甚至外层双引号
+    也被保留），直接 ``json.loads`` 会报 ``Expecting value``。这里只剥离成对的
+    外层引号，不改动 JSON 内部内容。
+    """
+    text = (raw or "").strip()
+    for quote in ("'", '"'):
+        if len(text) >= 2 and text[0] == quote and text[-1] == quote:
+            text = text[1:-1].strip()
+            break
+    return text or "{}"
+
+
+def _params_literal(body: str = "{}") -> str:
+    """按当前平台生成可直接复制的 ``--params`` 参数（POSIX 单引号 / Windows 双引号）。"""
+    if os_family() == "windows":
+        return '"' + body.replace('"', '\\"') + '"'
+    return "'" + body.replace("'", "'\\''") + "'"
 
 
 # --------------------------------------------------------------------------- #
@@ -369,13 +396,29 @@ def _quickstart() -> dict:
         tools[name] = bool(find_tool(name))
 
     # 生成用户可直接复制的命令：启动器存在就用最简形式
-    launcher = _locate_launcher("office-python")
-    if launcher:
-        cli_cmd = "office-python scripts/cli/office_cli.py"
-    else:
+    def _cli_cmd(*args: str) -> str:
+        """按环境拼一条可整条复制的 CLI 命令。
+
+        没有启动器时：Windows 用 ``set "PYTHONPATH=..." && python ...``（避免
+        ``cmd /c`` 外层引号与参数内引号冲突），POSIX 用前置环境变量写法。
+        """
+        launcher = _locate_launcher("office-python")
+        if launcher:
+            return " ".join(["office-python scripts/cli/office_cli.py", *args])
         runtime = runtime_target()
-        cli_cmd = f"PYTHONPATH={runtime} python3 scripts/cli/office_cli.py"
-    init_cmd = "python3 auto/init.py"
+        if os_family() == "windows":
+            # 不要用 cmd /c "..." 包整条命令：args 里的 "{}" 会与外层引号冲突导致
+            # cmd 提前截断。直接用 set "..." && python ... 整行粘贴即可。
+            return " ".join([f'set "PYTHONPATH={runtime}" &&',
+                             "python scripts\\cli\\office_cli.py", *args])
+        return " ".join([f"PYTHONPATH={runtime} python3 scripts/cli/office_cli.py", *args])
+
+    init_cmd = "py -3 auto/init.py" if os_family() == "windows" else "python3 auto/init.py"
+    params_empty = _params_literal("{}")
+    bootstrap_cmd = (
+        "powershell -ExecutionPolicy Bypass -File auto\\bootstrap.ps1"
+        if os_family() == "windows" else "sh auto/bootstrap.sh"
+    )
 
     # 内置 wheel 覆盖的 ABI（用目录里实际文件名判断）
     bundled_abis = set()
@@ -396,8 +439,8 @@ def _quickstart() -> dict:
             "blocked": missing_py,
             "minimal_steps": [
                 f"cd {skill_root}",
-                init_cmd,
-                "office-python scripts/cli/office_cli.py --tool quickstart --params '{}'",
+                bootstrap_cmd,
+                _cli_cmd("--tool", "quickstart", "--params", params_empty),
             ],
             "note": "初始化器会优先使用内置 wheel 离线安装，失败才联网；"
                     "若本机 Python 版本与内置包不匹配，会自动切换到合适的版本。",
@@ -406,9 +449,8 @@ def _quickstart() -> dict:
             "version_matched": abi_matched,
             "if_version_mismatch": None if abi_matched else {
                 "problem": f"内置离线包是 {sorted(bundled_abis)}，而你当前是 {my_abi}",
-                "option_a": "直接运行 python3 auto/init.py —— 会自动找本机匹配版本的解释器",
-                "option_b": f"为你的版本补离线包：python3 bin/sync_wheels.py --platform <平台> --python "
-                            f"{sys.version_info.major}.{sys.version_info.minor}",
+                "option_a": f"直接运行 {init_cmd} —— 会自动找本机匹配版本的解释器",
+                "option_b": f"直接联网安装（镜像优先）：{init_cmd} --force-online",
             },
         }
 
@@ -428,8 +470,8 @@ def _quickstart() -> dict:
             },
             "install_hints": hints,
             "minimal_steps": [
-                f"{cli_cmd} --tool doctor --params '{{}}'",
-                f"{cli_cmd} --tool list_tools --params '{{}}'",
+                _cli_cmd("--tool", "doctor", "--params", params_empty),
+                _cli_cmd("--tool", "list_tools", "--params", params_empty),
             ],
             "note": "缺系统工具不影响四件套读写；需要转换时再按 hints 安装即可。",
         }
@@ -439,8 +481,8 @@ def _quickstart() -> dict:
         "state": "READY",
         "headline": "环境完全就绪，可直接开始办公任务",
         "minimal_steps": [
-            f"{cli_cmd} --tool list_tools --params '{{}}'",
-            f"{cli_cmd} --tool quickstart --params '{{}}'   # 状态变化后重新查看",
+            _cli_cmd("--tool", "list_tools", "--params", params_empty),
+            _cli_cmd("--tool", "quickstart", "--params", params_empty),
         ],
         "note": "用 --tool 选能力；不确定用哪个时先跑 list_tools 或看 SKILL.md 的选型要点。",
     }
@@ -454,7 +496,7 @@ def _locate_launcher(name: str) -> str | None:
     found = shutil.which(name)
     if found:
         return found
-    bin_dir = Path.home() / (".local/bin" if os_family() != "windows" else "AppData/Local/open-office-skill/bin")
+    bin_dir = launcher_dir()
     for suffix in ("", ".cmd", ".exe"):
         p = bin_dir / f"{name}{suffix}"
         if p.is_file():
@@ -515,7 +557,8 @@ def _doctor() -> dict:
 
     fixes: list[str] = []
     if not core_ok:
-        fixes.append("python3 auto/init.py --force-online")
+        init_cmd = "py -3 auto/init.py" if os_family() == "windows" else "python3 auto/init.py"
+        fixes.append(f"{init_cmd} --force-online")
     for name, info in tools.items():
         if not info["ok"] and info["hint"]:
             fixes.append(f"{name}: {info['hint']}")
@@ -544,7 +587,7 @@ def _doctor() -> dict:
 def main() -> int:
     configure_stdio()
     p = argparse.ArgumentParser(
-        description="open-office-skill unified CLI: one entry, one JSON contract.")
+        description="ags-open-office-skill unified CLI: one entry, one JSON contract.")
     p.add_argument("--tool", required=True, help=f"tool name; see --tool list_tools")
     p.add_argument("--params", default="{}", help="JSON object of tool params")
     p.add_argument("--params-file", default=None, help="read params JSON from a file instead of --params")
@@ -562,7 +605,7 @@ def main() -> int:
         if args.params_file:
             params = json.loads(Path(args.params_file).read_text(encoding="utf-8"))
         else:
-            params = json.loads(args.params)
+            params = json.loads(_normalize_cli_params(args.params))
     except (OSError, json.JSONDecodeError) as exc:
         _emit(_fail(args.tool, "bad_params", f"cannot parse params: {exc}"), args.pretty)
         return 2

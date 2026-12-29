@@ -49,6 +49,26 @@ python3 auto/init.py                    # 离线优先；自动选解释器
 office-python scripts/common/smoke.py   # 四格式冒烟，验证读写链路
 ```
 
+**机器上没有 Python / 装了但缺依赖**：用一键引导（缺 Python 会自动下载便携 3.12，失败回退 GitHub 镜像）：
+
+```bash
+sh auto/bootstrap.sh                                        # macOS / Linux
+```
+```bat
+auto\bootstrap.cmd                                          :: Windows（或双击）
+:: 等价于 powershell -ExecutionPolicy Bypass -File auto\bootstrap.ps1
+```
+
+### Windows 注意（cmd 参数引号）
+
+cmd / PowerShell 不剥离单引号，`--params '{}'` 会被原样传入导致 JSON 解析失败。Windows 下统一用双引号：
+
+```bat
+office-python scripts\cli\office_cli.py --tool quickstart --params "{}"
+```
+
+CLI 已做兼容：即使传成 `'{}'` 也会自动剥离成对的外层引号，不必担心复制报错。
+
 ### 环境体检
 
 需要详细诊断时：

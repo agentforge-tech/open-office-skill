@@ -27,6 +27,7 @@ from platform_support import (  # noqa: E402
     configure_stdio,
     find_tool,
     interpreter_tag,
+    launcher_dir,
     missing_tool_hint,
     os_family,
     path_sep,
@@ -66,7 +67,7 @@ def build_report() -> dict:
          if (Path(p) / "docx").is_dir() or (Path(p).parent.name == "python")),
         None,
     )
-    bin_dir = Path.home() / (".local/bin" if os_family() != "windows" else "AppData/Local/open-office-skill/bin")
+    bin_dir = launcher_dir()
     launcher_names = ("office-python", "office-run")
     launchers = {}
     for name in launcher_names:

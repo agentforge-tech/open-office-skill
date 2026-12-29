@@ -1,8 +1,8 @@
-# open-office-skill 0.1.6 Overview
+# ags-open-office-skill 0.1.6 Overview
 
 ## Positioning
 
-`open-office-skill` is a fine-grained Office operation Skill for AI Agents. It combines atomic editing, inspection/quality tools, and real-world scenario SOPs.
+`ags-open-office-skill` is a fine-grained Office operation Skill for AI Agents. It combines atomic editing, inspection/quality tools, and real-world scenario SOPs.
 
 ## Capability layers
 

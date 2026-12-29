@@ -6,15 +6,15 @@ set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
-if [ ! -d "skills/open-office-skill" ]; then
+if [ ! -d "skills/ags-open-office-skill" ]; then
   exit 0
 fi
 
 echo "[githooks/pre-push] 校验 Skill zip 是否为最新"
 python3 bin/package_skills.py --force > /dev/null
 
-if ! git diff --quiet -- skills/open-office-skill.zip; then
-  echo "[githooks/pre-push] skills/open-office-skill.zip 已过期（与最新源码不一致）。" >&2
+if ! git diff --quiet -- skills/ags-ags-open-office-skill.zip; then
+  echo "[githooks/pre-push] skills/ags-ags-open-office-skill.zip 已过期（与最新源码不一致）。" >&2
   echo "                     已重新生成，请 git add 并提交后再 push。" >&2
   exit 1
 fi

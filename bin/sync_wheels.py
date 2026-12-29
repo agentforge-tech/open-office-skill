@@ -39,7 +39,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / "skills" / "open-office-skill"
+SKILL = ROOT / "skills" / "ags-open-office-skill"
 REQ_FILE = SKILL / "requirements.txt"
 WHEELS_DIR = SKILL / "wheels"
 

@@ -147,7 +147,7 @@ gh issue close <number> --repo agentforge-tech/open-office-skill
 - 摘要写清「做了什么 + 关键实现」，模块名、文件名、行为变化写具体。
 - 不要把 Issue 正文直接当 commit message。
 - 需要关联时在提交正文写 `Refs #<issue>` / `Closes #<issue>`。
-- 提交前确认 `.gitignore` 已覆盖缓存与产物；本仓库 `pre-commit` 钩子会自动重新打包 `skills/open-office-skill.zip`，属正常现象。
+- 提交前确认 `.gitignore` 已覆盖缓存与产物；本仓库 `pre-commit` 钩子会自动重新打包 `skills/ags-ags-open-office-skill.zip`，属正常现象。
 
 ---
 

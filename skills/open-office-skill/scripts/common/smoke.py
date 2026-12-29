@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-open-office-skill 一键冒烟验证脚本。
+ags-open-office-skill 一键冒烟验证脚本。
 
 用途：init.py 完成后（或任何时刻）验证 DOCX / PPTX / XLSX / PDF 四种格式的
 核心读写链路是否可用。环境就绪后直接运行：
